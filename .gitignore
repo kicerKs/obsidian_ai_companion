@@ -1,1 +1,37 @@
-plugin/backend/.env
+# --- Secrets & Environment ---
+.env
+.env.*
+!.env.example
+
+# --- Python & uv ---
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# --- Local Databases & RAG Indexes ---
+*.db
+*.sqlite
+*.sqlite3
+chroma_db/
+lancedb/
+
+
+vault/.obsidian/workspace.json
+vault/.obsidian/workspace-mobile.json
+vault/.obsidian/cache
+
+# --- Obsidian Plugin (Node / TypeScript build outputs) ---
+node_modules/
+plugin/main.js
+plugin/*.js.map
+npm-debug.log*
+
+# --- IDE & OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

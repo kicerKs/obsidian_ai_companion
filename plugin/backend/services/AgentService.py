@@ -1,18 +1,21 @@
 from models.conversation_storage.ConversationStore import ConversationStore
 from services.LLMProvider import LLMProvider
 from services.ToolRegistry import ToolRegistry
+import logging
 
+logger = logging.getLogger("uvicorn.error")
 class AgentService:
     def __init__(self, provider: LLMProvider, tools: ToolRegistry, store: ConversationStore):
         self.provider = provider
         self.tools = tools
         self.store = store
 
-    def run_turn(self, session_id: str, user_message: str, active_note: str = "") -> str:
+    def run_turn(self, session_id: str, user_message: str, user_added_context: str = "") -> str:
+        logger.info(f"[AgentService] New turn | session={session_id} | msg={user_message[:60]!r}")
         system_prompt = (
             "You are a D&D Game Master assistant. Use tools to check campaign notes "
             "or D&D rules before inventing established lore.\n"
-            f"Currently open note:\n{active_note[:800]}"
+            f"Additional context provided by the user:\n{user_added_context[:800]}"
         )
         self.store.append(session_id, {"role": "user", "content": user_message})
 
@@ -28,6 +31,7 @@ class AgentService:
                 return msg.content or ""
 
             for call in msg.tool_calls:
+                logger.info(f"[AgentService] Tool call -> {call.function.name}({call.function.arguments})")
                 output = self.tools.execute(call.function.name, call.function.arguments)
                 self.store.append(
                     session_id,
