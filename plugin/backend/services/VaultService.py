@@ -1,0 +1,64 @@
+import os
+import re
+from pathlib import Path
+
+IGNORED_DIRS = {".obsidian", "z_Assets", "z_Templates"}
+
+
+class VaultService:
+    def __init__(self, vault_path: str | None = None):
+        default_vault = Path(__file__).resolve().parents[3] / "vault"
+        self.vault_root = Path(vault_path or os.getenv("VAULT_PATH", default_vault)).resolve()
+
+    def _iter_markdown_files(self, folder: str | None = None):
+        base = (self.vault_root / folder).resolve() if folder else self.vault_root
+        if not base.exists() or self.vault_root not in [base, *base.parents]:
+            return []
+
+        files = []
+        for path in base.rglob("*.md"):
+            if any(part in IGNORED_DIRS for part in path.relative_to(self.vault_root).parts):
+                continue
+            files.append(path)
+        return files
+
+    def search(self, query: str, folder: str | None = None, limit: int = 5) -> str:
+        terms = [t for t in re.findall(r"\w+", query.lower()) if len(t) > 1]
+        if not terms:
+            return "Please provide a more specific search query."
+
+        scored_chunks: list[tuple[int, str, str]] = []
+
+        for file_path in self._iter_markdown_files(folder):
+            rel_path = file_path.relative_to(self.vault_root).as_posix()
+            text = file_path.read_text(encoding="utf-8", errors="ignore")
+            sections = re.split(r"(?m)(?=^#{1,3}\s)", text)
+
+            for section in sections:
+                content = section.strip()
+                if not content:
+                    continue
+                lower_content = content.lower()
+                lower_title = rel_path.lower()
+
+                score = sum(lower_content.count(t) for t in terms) + sum(
+                    3 for t in terms if t in lower_title
+                )
+                if score > 0:
+                    scored_chunks.append((score, rel_path, content[:700]))
+
+        if not scored_chunks:
+            return f"No notes matched '{query}'."
+
+        scored_chunks.sort(key=lambda x: x[0], reverse=True)
+        results = [
+            f"--- [{path}] (score: {score}) ---\n{snippet}"
+            for score, path, snippet in scored_chunks[:limit]
+        ]
+        return "\n\n".join(results)
+
+    def read_note(self, relative_path: str) -> str:
+        target = (self.vault_root / relative_path).resolve()
+        if self.vault_root not in target.parents or not target.is_file():
+            return f"Note '{relative_path}' not found in vault."
+        return target.read_text(encoding="utf-8", errors="ignore")[:4000]
