@@ -5,11 +5,13 @@ from PIL import Image
 from crnn import CRNN
 
 H, BS = 32, 32
+dev = "cuda" if torch.cuda.is_available() else "cpu"
+print("device:", dev)
 EPOCHS = int(sys.argv[1]) if len(sys.argv) > 1 else 6
 
 def load(split):
     #crop paths with their texts
-    rows = [json.loads(l) for l in open(f"data/{split}/lines.jsonl")]
+    rows = [json.loads(l) for l in open(f"data/{split}/lines.jsonl", encoding="utf-8")]
     return [(f"data/{split}/" + r["file"], r["text"]) for r in rows]
 
 train, test = load("train"), load("test")
@@ -65,7 +67,7 @@ def evaluate(model):
     with torch.no_grad():
         for i in range(0, len(test), BS):
             x, widths, _, _, texts = batch(test[i:i + BS])
-            preds = decode(model(x), widths)
+            preds = decode(model(x.to(dev)).cpu(), widths)
             for p, t in zip(preds, texts):
                 ok += p == t
                 err += edit(p, t)
@@ -76,11 +78,11 @@ def evaluate(model):
                     shown += 1
     return ok / len(test), err / total
 
-model = CRNN(len(chars) + 1)
+model = CRNN(len(chars) + 1).to(dev)
 best = 1e9
 #continue from the saved model only if the character set is the same
-if os.path.exists("crnn.pt") and os.path.exists("chars.json") and json.load(open("chars.json")) == chars:
-    model.load_state_dict(torch.load("crnn.pt"))
+if os.path.exists("crnn.pt") and os.path.exists("chars.json") and json.load(open("chars.json", encoding="utf-8")) == chars:
+    model.load_state_dict(torch.load("crnn.pt", map_location=dev))
     best = evaluate(model)[1]
     print(f"resumed, char error {best:.3f}")
 opt = torch.optim.Adam(model.parameters(), 1e-3)
@@ -93,7 +95,7 @@ for epoch in range(EPOCHS):
     total = 0
     for i in range(0, len(train), BS):
         x, widths, tgt, lens, _ = batch(train[i:i + BS])
-        out = model(x).log_softmax(2).permute(1, 0, 2)   #T, B, classes
+        out = model(x.to(dev)).log_softmax(2).permute(1, 0, 2)   #T, B, classes
         loss = ctc(out, tgt, widths // 4, lens)
         opt.zero_grad()
         loss.backward()
@@ -104,5 +106,5 @@ for epoch in range(EPOCHS):
     #keep only the best model
     if cer < best:
         best = cer
-        torch.save(model.state_dict(), "crnn.pt")
-        json.dump(chars, open("chars.json", "w"))
+        torch.save({k: v.cpu() for k, v in model.state_dict().items()}, "crnn.pt")   #saved on cpu so infer.py works anywhere
+        json.dump(chars, open("chars.json", "w", encoding="utf-8"))

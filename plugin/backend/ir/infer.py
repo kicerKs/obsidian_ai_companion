@@ -5,11 +5,15 @@ from PIL import Image
 from crnn import CRNN
 
 H = 32
-LABELS = ["Armor Class", "Hit Points", "Speed", "Resistances", "Immunities", "Senses", "Languages", "Challenge"]
+LABELS = ["Armor Class", "Hit Points", "Speed", "Skills", "Resistances", "Damage Resistances",
+          "Damage Vulnerabilities", "Immunities", "Damage Immunities", "Condition Immunities",
+          "Senses", "Languages", "Challenge"]
+#fields whose text can wrap onto the next lines
+WRAP = ["Vulnerabilities", "Resistances", "Immunities", "Gear", "Senses", "Languages"]
 SIZES = ["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"]
 KEYS = ["STR", "DEX", "CON", "INT", "WIS", "CHA"]
 
-chars = json.load(open("chars.json"))
+chars = json.load(open("chars.json", encoding="utf-8"))
 model = CRNN(len(chars) + 1)
 model.load_state_dict(torch.load("crnn.pt"))
 model.eval()
@@ -29,6 +33,34 @@ def find_lines(img, min_h=8):
             start = None
     return out
 
+def scores_from(row):
+    #the score is the number before each parenthesis
+    return [int(s) for s in re.findall(r"(\d{1,2})\s*\(", row)]
+
+def find_abilities(lines):
+    def pack(names, scores):
+        #modifier is computed from the score
+        return {k: {"score": s, "mod": (s - 10) // 2} for k, s in zip(names, scores) if 1 <= s <= 30}
+    for i, line in enumerate(lines):
+        up = line.upper()
+        #label row followed by a row of "score (mod)" cells
+        if sum(k in up for k in KEYS) >= 3 and not any(c.isdigit() for c in line) and i + 1 < len(lines):
+            sc = scores_from(lines[i + 1])
+            if len(sc) == 6:
+                return pack(KEYS, sc)
+        #MOD SAVE header followed by two rows of three abilities
+        if "SAVE" in up and i + 2 < len(lines):
+            out = {}
+            for row, names in zip(lines[i + 1:i + 3], (KEYS[:3], KEYS[3:])):
+                found = re.findall(r"[A-Za-z]{1,4}\s*(\d\s?\d?)\s*[-+]", row)
+                if len(found) == 3:
+                    out.update(pack(names, [int(s.replace(" ", "")) for s in found]))
+            if out:
+                return out
+    #fallback: label and score in one line
+    found = re.findall(r"(STR|DEX|CON|INT|WIS|CHA)\s*(\d{1,2})", " ".join(lines))
+    return pack([k for k, _ in found], [int(s) for _, s in found])
+
 def read(crop):
     #same preprocessing as in training
     crop = crop.convert("L")
@@ -45,9 +77,12 @@ def read(crop):
         prev = k
     return "".join(s)
 
-def label_of(line):
+def label_of(line, top=0.6):
     #closest known label at the start of the line
-    best, top = None, 0.6
+    best = None
+    #a word ending with a comma is a list item, never a label
+    if line.split(" ")[0].endswith(","):
+        return None
     for lab in LABELS:
         r = difflib.SequenceMatcher(None, line[:len(lab)].lower(), lab.lower()).ratio()
         if r > top:
@@ -59,6 +94,16 @@ def number(s):
     m = re.search(r"\d[\d,]*", s or "")
     return m.group(0) if m else None
 
+SMALL = {"of", "the", "and", "in", "a", "an", "to", "for", "on"}
+
+def fix_name(name):
+    #small capitals are read inconsistently, so use title case
+    letters = [c for c in name if c.isalpha()]
+    if sum(c.isupper() for c in letters) * 2 <= len(letters):
+        return name
+    words = re.split(r"(\s+)", name.lower())
+    return "".join(w if w.isspace() or (i and w in SMALL) else w[:1].upper() + w[1:] for i, w in enumerate(words))
+
 def parse(lines):
     #first line per label wins
     fields = {}
@@ -66,35 +111,23 @@ def parse(lines):
         lab = label_of(line)
         if lab and lab not in fields:
             fields[lab] = line
-    def rest(lab):
-        return fields[lab][len(lab):].strip() if lab in fields else None
-    #ability rows come after the SAVE header: STR DEX CON, then INT WIS CHA
-    abilities = {}
-    head = next((i for i, l in enumerate(lines) if "SAVE" in l.upper()), None)
-    if head is not None:
-        for row, names in zip(lines[head + 1:head + 3], (KEYS[:3], KEYS[3:])):
-            found = re.findall(r"[A-Za-z]{1,4}\s*(\d\s?\d?)\s*[-+]", row)
-            if len(found) == 3:
-                for k, s in zip(names, found):
-                    score = int(s.replace(" ", ""))
-                    if 1 <= score <= 30:
-                        abilities[k] = {"score": score, "mod": (score - 10) // 2}
-    #fallback to labels if the table was not found
-    if not abilities:
-        text = " ".join(lines)
-        for k, s in re.findall(r"(STR|DEX|CON|INT|WIS|CHA)\s*(\d[\d ]{0,2})", text):
-            score = int(s.replace(" ", ""))
-            if 1 <= score <= 30:
-                abilities[k] = {"score": score, "mod": (score - 10) // 2}
+    def rest(*labs):
+        for lab in labs:
+            if lab in fields:
+                return fields[lab][len(lab):].strip()
+        return None
     hp = fields.get("Hit Points", "")
     dice = re.search(r"\((\d+d\d+[^)]*)", hp)
     cr = fields.get("Challenge", "")
-    return {"name": lines[0], "type_line": lines[1] if len(lines) > 1 else "",
+    return {"name": fix_name(lines[0]), "type_line": lines[1] if len(lines) > 1 else "",
             "ac": number(fields.get("Armor Class")), "hp": number(hp),
             "hit_dice": dice.group(1) if dice else None, "speed": rest("Speed"),
-            "abilities": abilities, "resistances": rest("Resistances"),
-            "immunities": rest("Immunities"), "senses": rest("Senses"),
-            "languages": rest("Languages"), "cr": number(cr),
+            "abilities": find_abilities(lines), "skills": rest("Skills"),
+            "resistances": rest("Resistances", "Damage Resistances"),
+            "vulnerabilities": rest("Damage Vulnerabilities"),
+            "immunities": rest("Immunities"), "damage_immunities": rest("Damage Immunities"),
+            "condition_immunities": rest("Condition Immunities"),
+            "senses": rest("Senses"), "languages": rest("Languages"), "cr": number(cr),
             "xp": number(cr.split("(")[-1]) if cr else None}
 
 def split_type(line):
@@ -114,13 +147,16 @@ def to_statblock(d, image):
     if missing:
         print("missing abilities (set to 10):", missing)
     size, kind, align = split_type(d["type_line"])
-    #damage and condition immunities are separated by a semicolon
+    #2024 puts both immunity kinds in one line, separated by a semicolon
     dmg, _, cond = (d["immunities"] or "").partition(";")
+    dmg = d["damage_immunities"] or dmg
+    cond = d["condition_immunities"] or cond
     rows = [("layout", "Basic 5e Layout"), ("image", f"[[{image}]]"), ("name", d["name"]),
             ("size", size), ("type", kind), ("alignment", align), ("ac", d["ac"]), ("hp", d["hp"]),
             ("hit_dice", d["hit_dice"]), ("speed", d["speed"]),
             ("stats", [ab[k]["score"] if k in ab else 10 for k in KEYS]),
             ("senses", d["senses"]), ("languages", d["languages"]),
+            ("damage_vulnerabilities", (d["vulnerabilities"] or "").lower()),
             ("damage_resistances", (d["resistances"] or "").lower()),
             ("damage_immunities", dmg.strip().lower()),
             ("condition_immunities", cond.strip().lower()), ("cr", d["cr"])]
@@ -132,6 +168,11 @@ def to_statblock(d, image):
         if isinstance(v, str) and v.replace(",", "").isdigit():
             v = int(v.replace(",", ""))
         out.append(f"{k}: {v if isinstance(v, (int, list)) else q(v)}")
+    #skills are a list of name: bonus
+    skills = re.findall(r"([A-Za-z][A-Za-z ]*?)\s*([+-]\d+)", d["skills"] or "")
+    if skills:
+        out.append("skillsaves:")
+        out += [f"  - {k.strip().lower()}: {int(v)}" for k, v in skills]
     return "\n".join(out + ["```"])
 
 if __name__ == "__main__":
@@ -152,6 +193,9 @@ if __name__ == "__main__":
     if not lines:
         sys.exit("no lines found, try a lower min height")
     data = parse(lines)
+    #optional name override from the command line
+    if len(sys.argv) > 3:
+        data["name"] = sys.argv[3]
     base = path.rsplit(".", 1)[0]
-    json.dump(data, open(base + "_out.json", "w"), indent=2)
-    open(base + "_out.md", "w").write(to_statblock(data, os.path.basename(path)))
+    json.dump(data, open(base + "_out.json", "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+    open(base + "_out.md", "w", encoding="utf-8").write(to_statblock(data, os.path.basename(path)))
