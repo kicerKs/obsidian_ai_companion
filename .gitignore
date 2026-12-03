@@ -35,3 +35,11 @@ npm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# --- Image recog ---
+plugin/backend/ir/5e-database/
+plugin/backend/ir/data/
+plugin/backend/ir/__pycache__/
+plugin/backend/ir/*.png
+plugin/backend/ir/*_out.json
+plugin/backend/ir/*_out.md
