@@ -14,7 +14,8 @@ class AgentService:
         logger.info(f"[AgentService] New turn | session={session_id} | msg={user_message[:60]!r}")
         system_prompt = (
             "You are a D&D Game Master assistant. Use tools to check campaign notes "
-            "or D&D rules before inventing established lore.\n"
+            "or D&D rules before inventing established lore, and to locate or transcribe "
+            "statblock images from the vault into bestiary entries.\n"
             f"Additional context provided by the user:\n{user_added_context[:800]}"
         )
         self.store.append(session_id, {"role": "user", "content": user_message})

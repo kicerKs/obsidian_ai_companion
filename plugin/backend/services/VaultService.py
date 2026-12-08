@@ -3,12 +3,56 @@ import re
 from pathlib import Path
 
 IGNORED_DIRS = {".obsidian", "z_Assets", "z_Templates"}
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
 
 
 class VaultService:
     def __init__(self, vault_path: str | None = None):
         default_vault = Path(__file__).resolve().parents[3] / "vault"
         self.vault_root = Path(vault_path or os.getenv("VAULT_PATH", default_vault)).resolve()
+
+    def is_within_vault(self, path: Path) -> bool:
+        resolved = path.resolve()
+        return self.vault_root in [resolved, *resolved.parents]
+
+    def resolve_file(self, relative_path: str) -> Path | None:
+        cleaned = relative_path.strip().lstrip("/\\")
+        if not cleaned:
+            return None
+        target = (self.vault_root / cleaned).resolve()
+        if self.vault_root not in target.parents or not target.is_file():
+            return None
+        return target
+
+    def list_images(self, query: str | None = None, folder: str | None = None, limit: int = 30) -> list[str]:
+        base = (self.vault_root / folder.strip().lstrip("/\\")).resolve() if folder else self.vault_root
+        if not base.exists() or not self.is_within_vault(base):
+            return []
+
+        terms = [t for t in re.findall(r"\w+", query.lower()) if t] if query else []
+        matches: list[str] = []
+
+        for path in base.rglob("*"):
+            if not path.is_file() or path.suffix.lower() not in IMAGE_EXTENSIONS:
+                continue
+            rel_parts = path.relative_to(self.vault_root).parts
+            if ".obsidian" in rel_parts:
+                continue
+            rel_posix = path.relative_to(self.vault_root).as_posix()
+            if terms and not all(term in rel_posix.lower() for term in terms):
+                continue
+            matches.append(rel_posix)
+
+        matches.sort()
+        return matches[:limit]
+
+    def format_image_list(self, query: str | None = None, folder: str | None = None, limit: int = 30) -> str:
+        images = self.list_images(query=query, folder=folder, limit=limit)
+        if not images:
+            scope = f" in folder '{folder}'" if folder else ""
+            q_info = f" matching '{query}'" if query else ""
+            return f"No image files found{q_info}{scope}."
+        return "\n".join(images)
 
     def _iter_markdown_files(self, folder: str | None = None):
         base = (self.vault_root / folder).resolve() if folder else self.vault_root

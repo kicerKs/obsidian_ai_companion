@@ -103,17 +103,22 @@ class RagService:
         return {"updated_files": updated_files, "removed_files": len(removed), "chunks": indexed_chunks}
 
     def semantic_search(self, query: str, folder: str | None = None, limit: int = 5) -> list[tuple[str, str]]:
+        count = self.collection.count()
+        if count == 0:
+            return []
+
         # Prefiks "query: " dla modeli E5
         q_emb = self.embedder.encode([f"query: {query}"], normalize_embeddings=True).tolist()
-        results = self.collection.query(query_embeddings=q_emb, n_results=limit * 2)
+        results = self.collection.query(query_embeddings=q_emb, n_results=min(limit * 2, count))
 
         hits: list[tuple[str, str]] = []
         docs = results.get("documents", [[]])[0]
         metas = results.get("metadatas", [[]])[0]
+        clean_folder = folder.strip("/") if folder else None
 
         for doc, meta in zip(docs, metas):
             path = meta["path"]
-            if folder and not path.startswith(folder):
+            if clean_folder and not (path == clean_folder or path.startswith(f"{clean_folder}/")):
                 continue
             hits.append((path, doc))
             if len(hits) >= limit:
