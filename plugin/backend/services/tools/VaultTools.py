@@ -3,6 +3,30 @@ from services.VaultService import VaultService
 from services.RagService import RagService
 
 
+def hybrid_search(
+    vault: VaultService,
+    rag: RagService,
+    query: str,
+    folder: str | None = None,
+    limit: int = 3,
+) -> str:
+    #  Wyniki wektorowe
+    vec_hits = rag.semantic_search(query=query, folder=folder, limit=limit)
+
+    # Wyniki leksykalne
+    kw_raw = vault.search(query=query, folder=folder, limit=limit)
+
+    # Jeśli keyword search nic nie znalazł, zwróć samo wektorowe
+    if kw_raw.startswith("No notes matched") or kw_raw.startswith("Please provide"):
+        if not vec_hits:
+            return kw_raw
+        return "\n\n".join(f"--- [{path}] (semantic) ---\n{doc}" for path, doc in vec_hits)
+
+    # Połączenie wyników (wektorowe + leksykalne)
+    parts = [f"--- [{path}] (semantic) ---\n{doc}" for path, doc in vec_hits]
+    parts.append(f"--- [Keyword matches] ---\n{kw_raw}")
+    return "\n\n".join(parts)
+
 def register_vault_tools(
     registry: ToolRegistry,
     vault: VaultService,
@@ -87,28 +111,3 @@ def register_vault_tools(
         },
         read_vault_note,
     )
-
-
-def hybrid_search(
-    vault: VaultService,
-    rag: RagService,
-    query: str,
-    folder: str | None = None,
-    limit: int = 3,
-) -> str:
-    # 1. Wyniki wektorowe
-    vec_hits = rag.semantic_search(query=query, folder=folder, limit=limit)
-
-    # 2. Wyniki leksykalne (z obecnego VaultService)
-    kw_raw = vault.search(query=query, folder=folder, limit=limit)
-
-    # Jeśli keyword search nic nie znalazł, zwróć samo wektorowe
-    if kw_raw.startswith("No notes matched") or kw_raw.startswith("Please provide"):
-        if not vec_hits:
-            return kw_raw
-        return "\n\n".join(f"--- [{path}] (semantic) ---\n{doc}" for path, doc in vec_hits)
-
-    # Proste połączenie wyników (wektorowe + leksykalne)
-    parts = [f"--- [{path}] (semantic) ---\n{doc}" for path, doc in vec_hits]
-    parts.append(f"--- [Keyword matches] ---\n{kw_raw}")
-    return "\n\n".join(parts)
