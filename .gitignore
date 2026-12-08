@@ -43,3 +43,6 @@ plugin/backend/ir/__pycache__/
 plugin/backend/ir/*.png
 plugin/backend/ir/*_out.json
 plugin/backend/ir/*_out.md
+
+.rag_index/
+sessions.db
