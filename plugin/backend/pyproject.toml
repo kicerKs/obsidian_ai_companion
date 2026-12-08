@@ -9,6 +9,8 @@ dependencies = [
     "pydantic>=2.14.4",
     "python-dotenv>=1.2.4",
     "uvicorn>=0.55.0",
+    "chromadb>=0.6.0",
+    "sentence-transformers>=3.4.0",
 ]
 
 [dependency-groups]
