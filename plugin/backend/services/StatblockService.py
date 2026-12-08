@@ -3,6 +3,7 @@ import os
 import re
 import threading
 from pathlib import Path
+from typing import Any, Callable
 
 from PIL import Image, UnidentifiedImageError
 
@@ -16,10 +17,16 @@ INVALID_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 class StatblockService:
     """Transcribes D&D statblock images from the vault into Markdown notes."""
 
-    def __init__(self, vault: VaultService, output_folder: str | None = None):
+    def __init__(
+        self,
+        vault: VaultService,
+        output_folder: str | None = None,
+        on_note_saved: Callable[[], Any] | None = None,
+    ):
         self.vault = vault
         configured = output_folder or os.getenv("STATBLOCK_OUTPUT_FOLDER", DEFAULT_OUTPUT_FOLDER)
         self.output_folder = configured.strip().strip("/\\") or DEFAULT_OUTPUT_FOLDER
+        self.on_note_saved = on_note_saved
         self._model_lock = threading.Lock()
 
     def _get_output_dir(self) -> Path:
@@ -108,6 +115,9 @@ class StatblockService:
         note_stem = self._sanitize_filename(result["data"].get("name"), resolved_image.stem)
         target_note = self._unique_note_path(output_dir, note_stem)
         target_note.write_text(result["statblock"] + "\n", encoding="utf-8")
+
+        if self.on_note_saved is not None:
+            self.on_note_saved()
 
         payload = {
             "saved_note_path": target_note.relative_to(self.vault.vault_root).as_posix(),

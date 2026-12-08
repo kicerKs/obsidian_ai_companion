@@ -1,10 +1,54 @@
 from services.ToolRegistry import ToolRegistry
 from services.VaultService import VaultService
+from services.RagService import RagService
 
 
-def register_vault_tools(registry: ToolRegistry, vault: VaultService) -> None:
-    def search_vault(query: str, folder: str | None = None) -> str:
-        return vault.search(query=query, folder=folder)
+def hybrid_search(
+    vault: VaultService,
+    rag: RagService,
+    query: str,
+    folder: str | None = None,
+    limit: int = 3,
+) -> str:
+    #  Wyniki wektorowe
+    vec_hits = rag.semantic_search(query=query, folder=folder, limit=limit)
+
+    # Wyniki leksykalne
+    kw_raw = vault.search(query=query, folder=folder, limit=limit)
+
+    # Jeśli keyword search nic nie znalazł, zwróć samo wektorowe
+    if kw_raw.startswith("No notes matched") or kw_raw.startswith("Please provide"):
+        if not vec_hits:
+            return kw_raw
+        return "\n\n".join(f"--- [{path}] (semantic) ---\n{doc}" for path, doc in vec_hits)
+
+    # Połączenie wyników (wektorowe + leksykalne)
+    parts = [f"--- [{path}] (semantic) ---\n{doc}" for path, doc in vec_hits]
+    parts.append(f"--- [Keyword matches] ---\n{kw_raw}")
+    return "\n\n".join(parts)
+
+def register_vault_tools(
+    registry: ToolRegistry,
+    vault: VaultService,
+    rag: RagService | None = None,
+) -> None:
+    def search_vault(
+        query: str,
+        folder: str | None = None,
+        limit: int | None = 5,
+    ) -> str:
+        clean_folder = folder.strip("/") if folder else None
+        clean_limit = max(1, min(int(limit or 5), 15))
+
+        if rag is not None:
+            return hybrid_search(
+                vault=vault,
+                rag=rag,
+                query=query,
+                folder=clean_folder,
+                limit=clean_limit,
+            )
+        return vault.search(query=query, folder=clean_folder, limit=clean_limit)
 
     def read_vault_note(relative_path: str) -> str:
         return vault.read_note(relative_path=relative_path)
@@ -18,15 +62,17 @@ def register_vault_tools(registry: ToolRegistry, vault: VaultService) -> None:
             "function": {
                 "name": "search_vault",
                 "description": (
-                    "Search the D&D campaign Markdown vault for NPCs, sessions, world lore, "
-                    "mechanics, or monsters. Returns matching note snippets and paths."
+                    "Hybrid search (semantic + keyword) across the D&D campaign Markdown vault "
+                    "for NPCs, sessions, world lore, mechanics, or monsters. "
+                    "Works with both exact names/keywords and natural-language concepts or questions. "
+                    "Returns matching note snippets and relative paths."
                 ),
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "query": {
                             "type": "string",
-                            "description": "Keywords, character name, location, or topic to search for",
+                            "description": "Keywords, character name, location, or natural-language question/concept to search for",
                         },
                         "folder": {
                             "type": "string",
@@ -34,6 +80,11 @@ def register_vault_tools(registry: ToolRegistry, vault: VaultService) -> None:
                                 "Optional top-level folder filter, e.g. '1. Kampanie', "
                                 "'2. Drużyna', '2. Świat', '3. Bestiariusz'"
                             ),
+                        },
+                        "limit": {
+                            "type": "integer",
+                            "description": "Optional max number of results (1-15, default 5)",
+                            "default": 5,
                         },
                     },
                     "required": ["query"],
