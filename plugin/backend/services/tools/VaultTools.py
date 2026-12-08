@@ -9,6 +9,9 @@ def register_vault_tools(registry: ToolRegistry, vault: VaultService) -> None:
     def read_vault_note(relative_path: str) -> str:
         return vault.read_note(relative_path=relative_path)
 
+    def list_vault_images(query: str | None = None, folder: str | None = None) -> str:
+        return vault.format_image_list(query=query, folder=folder)
+
     registry.register(
         {
             "type": "function",
@@ -59,4 +62,31 @@ def register_vault_tools(registry: ToolRegistry, vault: VaultService) -> None:
             },
         },
         read_vault_note,
+    )
+
+    registry.register(
+        {
+            "type": "function",
+            "function": {
+                "name": "list_vault_images",
+                "description": (
+                    "List image files available in the Obsidian vault (including z_Assets). "
+                    "Use this to locate an image path before transcribing a statblock image."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "query": {
+                            "type": "string",
+                            "description": "Optional filename or path keyword filter, e.g. 'goblin' or 'dragon'",
+                        },
+                        "folder": {
+                            "type": "string",
+                            "description": "Optional folder inside the vault to restrict the search, e.g. 'z_Assets'",
+                        },
+                    },
+                },
+            },
+        },
+        list_vault_images,
     )

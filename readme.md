@@ -25,6 +25,7 @@ LLM_API_KEY=your_api_key_here
 LLM_MODEL=gemini-4-hydrogen
 LLM_MAX_HISTORY=30
 VAULT_PATH=../../vault
+STATBLOCK_OUTPUT_FOLDER=3. Bestiariusz
 ```
 
 You can run the server with:
