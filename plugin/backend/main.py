@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from controllers.ChatController import create_chat_router
+from controllers.HistoryController import create_history_router
 from models.conversation_storage.ConversationStore import ConversationStore
 from models.dataclasses.LLLMConfig import LLMConfig
 from services.AgentService import AgentService
@@ -42,6 +43,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="D&D GM Assistant Backend", lifespan=lifespan)
 app.include_router(create_chat_router(agent))
+app.include_router(create_history_router(store))
 
 
 @app.get("/health")
