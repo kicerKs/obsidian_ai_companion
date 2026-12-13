@@ -1,14 +1,15 @@
-from pydantic import BaseModel
 from dataclasses import dataclass, field
 
+
 @dataclass
-class ChatRequest(BaseModel):
+class ChatRequest:
     session_id: str
     message: str
     users_added_context: str = ""
 
+
 @dataclass
-class ChatResponse(BaseModel):
+class ChatResponse:
     session_id: str
     reply: str
 

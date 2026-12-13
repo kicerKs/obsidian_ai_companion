@@ -26,7 +26,10 @@ class AgentService:
 
             response = self.provider.complete(messages, self.tools.schemas)
             msg = response.choices[0].message
-            self.store.append(session_id, msg.model_dump(exclude_none=True))
+            dumped = msg.model_dump(exclude_none=True)
+            if dumped.get("tool_calls") == []:
+                dumped.pop("tool_calls")
+            self.store.append(session_id, dumped)
 
             if not msg.tool_calls:
                 return msg.content or ""
