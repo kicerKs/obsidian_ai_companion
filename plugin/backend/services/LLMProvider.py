@@ -60,7 +60,7 @@ class LLMProvider:
             except APIStatusError as e:
                 # Only retry server-side 5xx errors; fail fast on 400/401/404
                 if e.status_code < 500:
-                    logger.error(f"[LLMProvider] Non-retryable API error ({e.status_code}): {e.message}")
+                    logger.error(f"[LLMProvider] Non-retryable API error ({e.status_code}): {e.message} | body={getattr(e, 'body', None)}")
                     raise
                 last_error = e
                 logger.warning(f"[LLMProvider] Server error {e.status_code} on attempt {attempt}")

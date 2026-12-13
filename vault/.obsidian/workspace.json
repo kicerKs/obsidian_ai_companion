@@ -230,9 +230,29 @@
               "icon": "initiative-tracker",
               "title": "Initiative Tracker"
             }
+          },
+          {
+            "id": "a6caa90ed3f856a1",
+            "type": "leaf",
+            "state": {
+              "type": "initiative-tracker-view",
+              "state": {},
+              "icon": "initiative-tracker",
+              "title": "Initiative Tracker"
+            }
+          },
+          {
+            "id": "36f05c32e12dcb88",
+            "type": "leaf",
+            "state": {
+              "type": "ai-chat-view",
+              "state": {},
+              "icon": "message-circle",
+              "title": "Czat z asystentem AI"
+            }
           }
         ],
-        "currentTab": 10
+        "currentTab": 12
       },
       {
         "id": "c3ebaa329d31540d",
@@ -272,10 +292,11 @@
       "ttrpg-tools-time:Open TTRPG Tools - Time: Event editor": false,
       "ttrpg-tools-time:Open TTRPG Tools - Time: Controls": false,
       "ttrpg-tools-time:Open TTRPG Tools - Time: Timeline": false,
-      "ttrpg-tools-time:Open TTRPG Tools - Time: Timeline filters": false
+      "ttrpg-tools-time:Open TTRPG Tools - Time: Timeline filters": false,
+      "sample-plugin:Open AI Chat": false
     }
   },
-  "active": "490ba5c8197de0ca",
+  "active": "36f05c32e12dcb88",
   "lastOpenFiles": [
     "2. Świat/NPC/Aeloria/Theran Mostern.md",
     "2. Świat/NPC/Al-Shabah/Haleem Saadid.md",

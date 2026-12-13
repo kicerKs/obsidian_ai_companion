@@ -23,13 +23,31 @@ class ConversationStore:
 
     def get_window(self, session_id: str, limit: int) -> list[dict[str, Any]]:
         rows = self.conn.execute(
-            "SELECT payload FROM messages WHERE session_id = ? ORDER BY id DESC LIMIT ?",
+            "SELECT id, payload FROM messages WHERE session_id = ? ORDER BY id DESC LIMIT ?",
             (session_id, limit),
         ).fetchall()
-        messages = [json.loads(r[0]) for r in reversed(rows)]
-        while messages and messages[0].get("role") == "tool":
-            messages.pop(0)
-        return messages
+        rows.reverse()
+        messages = [json.loads(p) for _, p in rows]
+
+        # Start the window at a user message
+        start = next((i for i, m in enumerate(messages) if m.get("role") == "user"), None)
+
+        if start is None:
+            # The whole window is mid-turn: extend back to the latest user message
+            last_user_id = self.conn.execute(
+                "SELECT MAX(id) FROM messages WHERE session_id = ? "
+                "AND json_extract(payload, '$.role') = 'user'",
+                (session_id,),
+            ).fetchone()[0]
+            if last_user_id is None:
+                return []
+            rows = self.conn.execute(
+                "SELECT payload FROM messages WHERE session_id = ? AND id >= ? ORDER BY id ASC",
+                (session_id, last_user_id),
+            ).fetchall()
+            return [json.loads(r[0]) for r in rows]
+        
+        return messages[start:]
 
     def list_conversations(self, preview_length: int = 40) -> list[ConversationSummary]:
         rows = self.conn.execute(

@@ -1,163 +1,128 @@
-
-import { Plugin } from "obsidian";
-import { ChatData, ChatSession, ChatMessage } from "../types.js";
+import type { ChatSession } from "../types.js";
+import type AIChatPlugin from "../main.js";
 
 export class ChatStorage {
-  private plugin: Plugin;
-  data: ChatData;
+  data: { activeSessionId: string | null; sessions: ChatSession[] } = {
+    activeSessionId: null,
+    sessions: [],
+  };
 
-  constructor(plugin: Plugin) {
-    this.plugin = plugin;
-    this.data = {
-      activeSessionId: null,
-      sessions: []
-    };
-  }
+  constructor(private plugin: AIChatPlugin) {}
 
   async load(): Promise<void> {
-    const saved = await this.plugin.loadData();
+    await this.refresh();
+    const requestedId = this.plugin.settings.activeSessionId;
+    const active = requestedId && this.data.sessions.some((s) => s.id === requestedId)
+      ? requestedId
+      : this.data.sessions[0]?.id ?? null;
+    this.data.activeSessionId = active;
+    if (active) await this.loadSession(active);
+    this.plugin.settings.activeSessionId = active;
+    await this.plugin.saveSettings();
+  }
 
-    if (saved && Array.isArray(saved.sessions)) {
-      this.data = {
-        activeSessionId: saved.activeSessionId ?? null,
-        sessions: saved.sessions
+  async refresh(): Promise<void> {
+    const summaries = await this.plugin.api.listConversations();
+    const previous = new Map(this.data.sessions.map((session) => [session.id, session]));
+    this.data.sessions = summaries.map((summary) => {
+      const existing = previous.get(summary.id);
+      return existing ?? {
+        id: summary.id,
+        title: summary.preview || "Rozmowa",
+        messages: [],
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
       };
-    }
-
-    // Pierwsze uruchomienie – dane przykładowe
-    if (this.data.sessions.length === 0) {
-      this.createInitialData();
-      await this.save();
-    }
-
-    // Przywrócenie aktywnego czatu
-    const activeExists = this.data.sessions.some(
-      session => session.id === this.data.activeSessionId
-    );
-
-    if (!activeExists) {
-      const firstSession = this.data.sessions[0];
-      if (firstSession) {
-        this.data.activeSessionId = firstSession.id;
-        await this.save();
-      }
-    }
+    });
   }
 
-  private createInitialData(): void {
-    const now = Date.now();
-
-    this.data = {
-      activeSessionId: "chat-demo-1",
-      sessions: [
-        {
-          id: "chat-demo-1",
-          title: "Testowa rozmowa",
-          createdAt: now,
-          updatedAt: now,
-          messages: [
-            {
-              id: "msg-demo-1",
-              role: "user",
-              content: "Wiadomość od użytkownika",
-              timestamp: now
-            },
-            {
-              id: "msg-demo-2",
-              role: "assistant",
-              content: "Wiadomość od asystenta",
-              timestamp: now + 1
-            }
-          ]
-        },
-        {
-          id: "chat-demo-2",
-          title: "Testowa rozmowa 2",
-          createdAt: now + 100,
-          updatedAt: now + 100,
-          messages: []
-        }
-      ]
+  async loadSession(id: string): Promise<ChatSession> {
+    const remote = await this.plugin.api.getConversation(id);
+    const session = this.data.sessions.find((item) => item.id === id);
+    const messages = remote.messages.map((message, index) => ({
+      id: `message-${index}`,
+      role: message.role,
+      content: message.content,
+      timestamp: Date.now() + index,
+    }));
+    const loaded: ChatSession = session ?? {
+      id,
+      title: messages.find((m) => m.role === "user")?.content.slice(0, 40) || "Rozmowa",
+      messages,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
     };
-  }
-
-  async save(): Promise<void> {
-    await this.plugin.saveData(this.data);
+    loaded.messages = messages;
+    if (!session) this.data.sessions.unshift(loaded);
+    return loaded;
   }
 
   getSessions(): ChatSession[] {
-    return [...this.data.sessions].sort(
-      (a, b) => b.updatedAt - a.updatedAt
-    );
+    return [...this.data.sessions].sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
   getActiveSession(): ChatSession | undefined {
-    return this.data.sessions.find(
-      session => session.id === this.data.activeSessionId
-    );
+    return this.data.sessions.find((session) => session.id === this.data.activeSessionId);
   }
 
   async setActiveSession(id: string): Promise<void> {
-    const exists = this.data.sessions.some(
-      session => session.id === id
-    );
-
-    if (!exists) return;
-
-    this.data.activeSessionId = id;
-    await this.save();
+    const session = await this.loadSession(id);
+    this.data.activeSessionId = session.id;
+    this.plugin.settings.activeSessionId = session.id;
+    await this.plugin.saveSettings();
   }
 
   async createSession(): Promise<ChatSession> {
     const now = Date.now();
-
     const session: ChatSession = {
-      id: `chat-${now}-${Math.random().toString(36).slice(2, 7)}`,
+      id: crypto.randomUUID(),
       title: "Nowy czat",
       createdAt: now,
       updatedAt: now,
-      messages: []
+      messages: [],
     };
-
-    this.data.sessions.push(session);
+    this.data.sessions.unshift(session);
     this.data.activeSessionId = session.id;
-
-    await this.save();
-
+    this.plugin.settings.activeSessionId = session.id;
+    await this.plugin.saveSettings();
     return session;
   }
 
-  async addMessage(
-    sessionId: string,
-    role: ChatMessage["role"],
-    content: string
-  ): Promise<void> {
-    const session = this.data.sessions.find(
-      item => item.id === sessionId
-    );
-
-    if (!session) return;
+  async sendMessage(sessionId: string, content: string): Promise<void> {
+    const session = this.data.sessions.find((item) => item.id === sessionId);
+    if (!session) throw new Error("Nie znaleziono aktywnej rozmowy.");
 
     const now = Date.now();
-
-    const message: ChatMessage = {
-      id: `msg-${now}-${Math.random().toString(36).slice(2, 7)}`,
-      role,
-      content,
-      timestamp: now
-    };
-
-    session.messages.push(message);
-    session.updatedAt = now;
-
-    // Automatyczny tytuł na podstawie pierwszej wiadomości
-    if (role === "user" && session.messages.length === 1) {
-      session.title =
-        content.length > 30
-          ? content.slice(0, 30) + "..."
-          : content;
+    session.messages.push({
+      id: `user-${now}`, role: "user", content, timestamp: now,
+    });
+    if (session.messages.length === 1) {
+      session.title = content.length > 40 ? `${content.slice(0, 40)}…` : content;
     }
 
-    await this.save();
+    try {
+      const reply = await this.plugin.api.sendMessage(sessionId, content);
+      session.messages.push({
+        id: `assistant-${Date.now()}`, role: "assistant", content: reply, timestamp: Date.now(),
+      });
+      session.updatedAt = Date.now();
+      await this.refresh();
+    } catch (error) {
+      // Backend zapisuje wiadomość użytkownika przed generowaniem odpowiedzi;
+      // odświeżenie historii pozwala zachować stan zgodny z serwerem.
+      try { await this.loadSession(sessionId); } catch { /* zachowaj lokalny wpis */ }
+      throw error;
+    }
+  }
+
+  async deleteSession(id: string): Promise<void> {
+    await this.plugin.api.deleteConversation(id);
+    this.data.sessions = this.data.sessions.filter((session) => session.id !== id);
+    if (this.data.activeSessionId === id) {
+      this.data.activeSessionId = this.data.sessions[0]?.id ?? null;
+      this.plugin.settings.activeSessionId = this.data.activeSessionId;
+      if (this.data.activeSessionId) await this.loadSession(this.data.activeSessionId);
+      await this.plugin.saveSettings();
+    }
   }
 }

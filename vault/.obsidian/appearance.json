@@ -2,5 +2,6 @@
   "cssTheme": "ITS Theme",
   "enabledCssSnippets": [
     "headings"
-  ]
+  ],
+  "showRibbon": true
 }
