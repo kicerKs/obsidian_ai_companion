@@ -48,7 +48,11 @@ app.include_router(create_history_router(store))
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "model": config.model}
+    return {
+        "status": "ok",
+        "model": config.model,
+        "reasoning_effort": config.reasoning_effort,
+    }
 
 
 @app.post("/rag/sync")
