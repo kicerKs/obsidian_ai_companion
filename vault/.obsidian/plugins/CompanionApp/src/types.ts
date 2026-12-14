@@ -20,12 +20,22 @@ export interface ChatMessage {
   content: string;
   timestamp: number;
   proposals?: EditProposal[];
+  /** Vault paths of images attached to a user message. */
+  images?: string[];
+  /**
+   * Set only in the plugin, on a user message the backend could not answer. The backend stores nothing for
+   * such a message, so it exists only here until the user retries or cancels it.
+   */
+  status?: "failed";
+  error?: string;
 }
 
 export interface ChatSession {
   id: string;
   title: string;
   messages: ChatMessage[];
+  /** The user gave this name; the backend does not know it yet (the chat has no answered message). */
+  titleNotSynced?: boolean;
   createdAt: number;
   updatedAt: number;
 }

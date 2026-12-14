@@ -109,12 +109,15 @@ class RagService:
 
         # Prefiks "query: " dla modeli E5
         q_emb = self.embedder.encode([f"query: {query}"], normalize_embeddings=True).tolist()
-        results = self.collection.query(query_embeddings=q_emb, n_results=min(limit * 2, count))
+        clean_folder = folder.strip("/") if folder else None
+        # the folder filter is applied below, so with a filter we must look at many more candidates,
+        # otherwise the best hits of the whole vault are all outside the folder and nothing is returned
+        wanted = max(limit * 2, 100) if clean_folder else limit * 2
+        results = self.collection.query(query_embeddings=q_emb, n_results=min(wanted, count))
 
         hits: list[tuple[str, str]] = []
         docs = results.get("documents", [[]])[0]
         metas = results.get("metadatas", [[]])[0]
-        clean_folder = folder.strip("/") if folder else None
 
         for doc, meta in zip(docs, metas):
             path = meta["path"]

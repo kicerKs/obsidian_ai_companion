@@ -53,6 +53,7 @@
 }
 
 .ai-chat-session {
+  position: relative;
   padding: 9px;
   margin-bottom: 4px;
   border-radius: var(--radius-m);
@@ -69,6 +70,7 @@
 }
 
 .ai-chat-session-title {
+  padding-right: 48px; /* room for the rename and delete buttons */
   font-size: var(--font-ui-small);
   font-weight: 500;
   overflow: hidden;
@@ -460,4 +462,166 @@ a.ai-chat-proposal-path {
   display: flex;
   gap: 8px;
   margin-top: 8px;
+}
+
+/* DELETING A CHAT */
+
+.ai-chat-session-action {
+  position: absolute;
+  top: 6px;
+  opacity: 0;
+  color: var(--text-muted);
+}
+
+.ai-chat-session-delete {
+  right: 6px;
+}
+
+.ai-chat-session-rename {
+  right: 32px;
+}
+
+.ai-chat-session:hover .ai-chat-session-action,
+.ai-chat-session-action:focus-visible {
+  opacity: 1;
+}
+
+.ai-chat-session-edit {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: var(--font-ui-small);
+  user-select: text;
+}
+
+.ai-chat-session-delete:hover {
+  color: var(--text-error);
+}
+
+.ai-chat-confirm-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* ATTACHING IMAGES */
+
+.ai-chat-file-input {
+  display: none;
+}
+
+.ai-chat-attach {
+  flex: none;
+}
+
+.ai-chat-input-footer {
+  gap: 8px;
+}
+
+.ai-chat-input-hint {
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-chat-input-area.is-dragover {
+  border-color: var(--interactive-accent);
+  background: var(--background-modifier-hover);
+}
+
+.ai-chat-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ai-chat-attachments.is-empty {
+  display: none;
+}
+
+.ai-chat-attachment {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  overflow: hidden;
+}
+
+.ai-chat-attachment img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ai-chat-attachment button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  line-height: 1;
+  font-size: 13px;
+  box-shadow: none;
+}
+
+/* IMAGES IN MESSAGES */
+
+.ai-chat-bubble-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ai-chat-bubble-images + .ai-chat-bubble-text {
+  margin-top: 8px;
+}
+
+.ai-chat-thumb {
+  max-width: 160px;
+  max-height: 160px;
+  border-radius: var(--radius-m);
+  cursor: zoom-in;
+  object-fit: cover;
+}
+
+.ai-chat-thumb-missing {
+  padding: 4px 8px;
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* A MESSAGE THAT COULD NOT BE SENT */
+
+.ai-chat-message.user.is-failed .ai-chat-bubble {
+  opacity: 0.7;
+  outline: 1px dashed var(--text-error);
+}
+
+.ai-chat-failure {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 8px 10px;
+  border: 1px solid var(--text-error);
+  border-radius: var(--radius-m);
+  font-size: var(--font-ui-small);
+  user-select: text;
+}
+
+.ai-chat-failure-text {
+  color: var(--text-error);
+  margin-bottom: 8px;
+}
+
+.ai-chat-failure-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
 }

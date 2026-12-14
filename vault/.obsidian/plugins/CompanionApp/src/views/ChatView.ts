@@ -1,15 +1,26 @@
-import { ItemView, Keymap, MarkdownRenderer, Notice, WorkspaceLeaf } from "obsidian";
+import { ItemView, Keymap, MarkdownRenderer, Notice, TFile, WorkspaceLeaf, setIcon } from "obsidian";
 import AIChatPlugin from "../main.js";
 import type { ChatMessage, ChatSession } from "../types.js";
+import { MAX_TITLE_LENGTH } from "../services/ChatStorage.js";
+import { AttachmentTray } from "./AttachmentTray.js";
+import { ConfirmModal } from "./ConfirmModal.js";
 import { renderProposals } from "./ProposalCard.js";
 import { typewrite, type TypewriterHandle } from "../utils/typewriter.js";
 
 export const VIEW_TYPE_CHAT = "ai-chat-view";
 
+/** What the buttons under a message that could not be sent do. `elements` are its DOM nodes. */
+interface FailureHandlers {
+  retry(message: ChatMessage, elements: HTMLElement[]): void;
+  cancel(message: ChatMessage, elements: HTMLElement[]): void;
+}
+
 export class ChatView extends ItemView {
   plugin: AIChatPlugin;
   private sidebarEl: HTMLElement | null = null;
   private activeTyping: TypewriterHandle | null = null;
+  /** The chat that is waiting for the model's answer (it can't be deleted meanwhile). */
+  private busySessionId: string | null = null;
 
   constructor(leaf: WorkspaceLeaf, plugin: AIChatPlugin) {
     super(leaf);
@@ -87,9 +98,32 @@ export class ChatView extends ItemView {
     sessions.forEach((session) => {
       const item = sidebar.createDiv("ai-chat-session");
       if (session.id === activeId) item.addClass("is-active");
-      item.createDiv({ cls: "ai-chat-session-title", text: session.title });
+      const titleEl = item.createDiv({ cls: "ai-chat-session-title", text: session.title, attr: { title: session.title } });
       item.createDiv({ cls: "ai-chat-session-date", text: this.formatDate(session.updatedAt) });
+      const rename = item.createEl("button", {
+        cls: "ai-chat-session-action ai-chat-session-rename clickable-icon",
+        attr: { type: "button", title: "Zmień nazwę rozmowy", "aria-label": "Zmień nazwę rozmowy" },
+      });
+      setIcon(rename, "pencil");
+      rename.addEventListener("click", (event) => {
+        event.stopPropagation();
+        this.startRename(item, session);
+      });
+      titleEl.addEventListener("dblclick", (event) => {
+        event.stopPropagation();
+        this.startRename(item, session);
+      });
+      const remove = item.createEl("button", {
+        cls: "ai-chat-session-action ai-chat-session-delete clickable-icon",
+        attr: { type: "button", title: "Usuń rozmowę", "aria-label": "Usuń rozmowę" },
+      });
+      setIcon(remove, "trash-2");
+      remove.addEventListener("click", (event) => {
+        event.stopPropagation(); // do not open the chat that is being deleted
+        this.confirmDelete(session);
+      });
       item.addEventListener("click", () => {
+        if (session.id === this.plugin.storage.data.activeSessionId) return; // already open; redrawing would also close a rename field
         void this.plugin.storage.setActiveSession(session.id)
           .then(() => this.render())
           .catch((error: unknown) => {
@@ -97,6 +131,70 @@ export class ChatView extends ItemView {
           });
       });
     });
+  }
+
+  /** Replaces the name in the sidebar with a text field. Enter or leaving the field saves, Escape cancels. */
+  private startRename(item: HTMLElement, session: ChatSession): void {
+    const titleEl = item.querySelector<HTMLElement>(".ai-chat-session-title");
+    if (!titleEl || item.querySelector(".ai-chat-session-edit")) return;
+
+    const input = item.createEl("input", {
+      cls: "ai-chat-session-edit",
+      attr: { type: "text", value: session.title, maxlength: String(MAX_TITLE_LENGTH), "aria-label": "Nazwa rozmowy" },
+    });
+    titleEl.replaceWith(input);
+    input.addEventListener("click", (event) => event.stopPropagation()); // do not open the chat
+    input.focus();
+    input.select();
+
+    let done = false;
+    const finish = async (save: boolean): Promise<void> => {
+      if (done) return;
+      done = true;
+      if (save) {
+        try {
+          await this.plugin.storage.renameSession(session.id, input.value);
+        } catch (error) {
+          new Notice(error instanceof Error ? error.message : String(error));
+        }
+      }
+      this.fillSidebar();
+      const heading = this.containerEl.querySelector<HTMLElement>(".ai-chat-title");
+      if (heading && this.plugin.storage.data.activeSessionId === session.id) heading.setText(session.title);
+    };
+    input.addEventListener("keydown", (event) => {
+      event.stopPropagation();
+      if (event.key === "Enter") {
+        event.preventDefault();
+        void finish(true);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        void finish(false);
+      }
+    });
+    input.addEventListener("blur", () => void finish(true));
+  }
+
+  private confirmDelete(session: ChatSession): void {
+    if (this.busySessionId === session.id) {
+      new Notice("Poczekaj na odpowiedź asystenta, zanim usuniesz tę rozmowę.");
+      return;
+    }
+    new ConfirmModal(this.app, {
+      title: "Usunąć rozmowę?",
+      message: `„${session.title}” zostanie trwale usunięta razem z historią. ` +
+        "Obrazy i notatki w sejfie pozostaną bez zmian.",
+      confirmText: "Usuń",
+      onConfirm: async () => {
+        try {
+          await this.plugin.storage.deleteSession(session.id);
+        } catch (error) {
+          new Notice(error instanceof Error ? error.message : String(error));
+          return;
+        }
+        this.render();
+      },
+    }).open();
   }
 
   private renderChat(root: HTMLElement, session: ChatSession): void {
@@ -125,40 +223,79 @@ export class ChatView extends ItemView {
       if (href) void this.app.workspace.openLinkText(href, "", Keymap.isModEvent(event));
     });
 
-    // History is rendered without animation. Wrappers are created
-    // synchronously, so the order is kept even though markdown renders async.
-    void Promise.all(
-      session.messages.map((message) => this.renderMessage(messagesEl, message, false, scrollToBottom)),
-    ).then(() => scrollToBottom(true));
-
+    // --- input area ---
     const form = root.createEl("form", { cls: "ai-chat-input-area" });
+    const tray = new AttachmentTray(this.app, form.createDiv("ai-chat-attachments"));
     const textarea = form.createEl("textarea", {
       cls: "ai-chat-input",
       attr: { placeholder: "Jak mogę Ci pomóc?", rows: "2" },
     });
+    const fileInput = form.createEl("input", {
+      cls: "ai-chat-file-input",
+      attr: { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif", multiple: "", tabindex: "-1" },
+    });
     const footer = form.createDiv("ai-chat-input-footer");
+    const attachButton = footer.createEl("button", {
+      cls: "ai-chat-attach clickable-icon",
+      attr: {
+        type: "button",
+        title: "Dodaj obraz (można też wkleić go lub przeciągnąć tutaj)",
+        "aria-label": "Dodaj obraz",
+      },
+    });
+    setIcon(attachButton, "image-plus");
     footer.createDiv({ cls: "ai-chat-input-hint", text: "Enter żeby wysłać, Shift + Enter aby przejść do nowej linii" });
     const sendButton = footer.createEl("button", { cls: "ai-chat-send", text: "Wyślij", attr: { type: "submit" } });
 
     const setBusy = (busy: boolean) => {
       sendButton.disabled = busy;
       textarea.disabled = busy;
+      attachButton.disabled = busy;
       sendButton.setText(busy ? "Wysyłanie…" : "Wyślij");
       if (!busy) textarea.focus();
     };
 
-    const send = async (): Promise<void> => {
-      const content = textarea.value.trim();
-      if (!content || sendButton.disabled) return;
+    // --- adding images: button, paste, drag and drop ---
+    attachButton.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files) tray.addFiles(Array.from(fileInput.files));
+      fileInput.value = "";
+    });
+    textarea.addEventListener("paste", (event) => {
+      const images = Array.from(event.clipboardData?.files ?? []).filter((file) => file.type.startsWith("image/"));
+      if (images.length === 0) return; // plain text: normal paste
+      event.preventDefault();
+      tray.addFiles(images);
+    });
+    const dragHasFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes("Files");
+    form.addEventListener("dragover", (event) => {
+      if (!dragHasFiles(event) || sendButton.disabled) return;
+      event.preventDefault();
+      form.classList.add("is-dragover");
+    });
+    form.addEventListener("dragleave", (event) => {
+      if (event.relatedTarget instanceof Node && form.contains(event.relatedTarget)) return;
+      form.classList.remove("is-dragover");
+    });
+    form.addEventListener("drop", (event) => {
+      if (!dragHasFiles(event)) return;
+      event.preventDefault();
+      event.stopPropagation(); // Obsidian must not also import the dropped file
+      form.classList.remove("is-dragover");
+      if (!sendButton.disabled) tray.addFiles(Array.from(event.dataTransfer?.files ?? []));
+    });
 
+    // --- sending ---
+    /** Sends a message whose images are already saved in the vault, and shows the answer. */
+    const deliver = async (content: string, imagePaths: string[]): Promise<void> => {
       // a reply that is still being typed out is completed first
       this.activeTyping?.finish();
-      textarea.value = "";
       setBusy(true);
+      this.busySessionId = session.id;
 
       const pending: { indicator: HTMLElement | null } = { indicator: null };
       try {
-        const reply = await this.plugin.storage.sendMessage(session.id, content, (userMessage) => {
+        const reply = await this.plugin.storage.sendMessage(session.id, content, imagePaths, (userMessage) => {
           // user message shows up at once, with the loading indicator below it
           void this.renderMessage(messagesEl, userMessage, false, scrollToBottom);
           messagesEl.querySelector(".ai-chat-empty")?.remove();
@@ -172,14 +309,65 @@ export class ChatView extends ItemView {
         this.fillSidebar();
         titleEl.setText(session.title);
         void this.renderMessage(messagesEl, reply, !prefersReducedMotion(), scrollToBottom);
-      } catch (error) {
-        new Notice(error instanceof Error ? error.message : String(error));
+      } catch {
+        // the message is now marked as failed: drawing the chat again shows it with Retry / Cancel
         if (messagesEl.isConnected) this.render();
-        return;
       } finally {
+        if (this.busySessionId === session.id) this.busySessionId = null;
         if (messagesEl.isConnected) setBusy(false);
       }
     };
+
+    const send = async (): Promise<void> => {
+      const content = textarea.value.trim();
+      if ((!content && !tray.hasItems()) || sendButton.disabled) return;
+
+      setBusy(true); // saving the images can take a moment
+      let imagePaths: string[];
+      try {
+        imagePaths = await tray.persist();
+      } catch (error) {
+        new Notice(`Nie udało się zapisać obrazu w sejfie: ${error instanceof Error ? error.message : String(error)}`);
+        setBusy(false);
+        return;
+      }
+      textarea.value = "";
+      tray.clear();
+      await deliver(content, imagePaths);
+    };
+
+    // --- a message the backend could not answer ---
+    const takeBack = (message: ChatMessage, elements: HTMLElement[]): ChatMessage | undefined => {
+      if (sendButton.disabled) return undefined;
+      const failed = this.plugin.storage.discardFailed(session.id, message.id);
+      if (failed) elements.forEach((element) => element.remove());
+      return failed;
+    };
+    const failure: FailureHandlers = {
+      retry: (message, elements) => {
+        const failed = takeBack(message, elements);
+        if (failed) void deliver(failed.content, failed.images ?? []);
+      },
+      cancel: (message, elements) => {
+        const failed = takeBack(message, elements);
+        if (!failed) return;
+        // nothing is lost: the text and images go back into the input
+        textarea.value = failed.content + (textarea.value ? `\n${textarea.value}` : "");
+        tray.addSaved(failed.images ?? []);
+        titleEl.setText(session.title);
+        this.fillSidebar();
+        if (session.messages.length === 0) {
+          messagesEl.createDiv({ cls: "ai-chat-empty", text: "Rozpocznij nową rozmowę" });
+        }
+        textarea.focus();
+      },
+    };
+
+    // History is rendered without animation. Wrappers are created
+    // synchronously, so the order is kept even though markdown renders async.
+    void Promise.all(
+      session.messages.map((message) => this.renderMessage(messagesEl, message, false, scrollToBottom, failure)),
+    ).then(() => scrollToBottom(true));
 
     form.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -196,7 +384,7 @@ export class ChatView extends ItemView {
   }
 
   /**
-   * User messages are plain text; assistant messages are rendered as markdown
+   * User messages are plain text (with thumbnails of attached images); assistant messages are rendered as markdown
    * (the same renderer Obsidian uses for notes, so links, code blocks, tables
    * and other plugins' code blocks work). With `animate` the rendered result
    * is typed out letter by letter.
@@ -206,12 +394,28 @@ export class ChatView extends ItemView {
     message: ChatMessage,
     animate: boolean,
     onProgress: () => void,
+    failure?: FailureHandlers,
   ): Promise<void> {
     const wrapper = container.createDiv(`ai-chat-message ${message.role}`);
     const bubble = wrapper.createDiv("ai-chat-bubble");
 
     if (message.role === "user") {
-      bubble.setText(message.content);
+      if (message.images?.length) this.renderMessageImages(bubble, message.images);
+      if (message.content) bubble.createDiv({ cls: "ai-chat-bubble-text", text: message.content });
+
+      if (message.status === "failed") {
+        wrapper.addClass("is-failed");
+        const notice = container.createDiv("ai-chat-failure");
+        notice.createDiv({
+          cls: "ai-chat-failure-text",
+          text: `Wiadomość nie została wysłana. ${message.error ?? ""}`.trim(),
+        });
+        const actions = notice.createDiv("ai-chat-failure-actions");
+        const retry = actions.createEl("button", { cls: "mod-cta", text: "Spróbuj ponownie" });
+        const cancel = actions.createEl("button", { text: "Anuluj" });
+        retry.addEventListener("click", () => failure?.retry(message, [wrapper, notice]));
+        cancel.addEventListener("click", () => failure?.cancel(message, [wrapper, notice]));
+      }
       return;
     }
 
@@ -243,6 +447,23 @@ export class ChatView extends ItemView {
       });
     } else {
       showProposals();
+    }
+  }
+
+  /** Thumbnails of the images attached to a message (they live in the vault; click opens one). */
+  private renderMessageImages(bubble: HTMLElement, paths: string[]): void {
+    const row = bubble.createDiv("ai-chat-bubble-images");
+    for (const path of paths) {
+      const file = this.app.vault.getAbstractFileByPath(path);
+      if (file instanceof TFile) {
+        const image = row.createEl("img", {
+          cls: "ai-chat-thumb",
+          attr: { src: this.app.vault.getResourcePath(file), alt: file.name, title: file.path },
+        });
+        image.addEventListener("click", () => void this.app.workspace.openLinkText(path, "", false));
+      } else {
+        row.createSpan({ cls: "ai-chat-thumb-missing", text: `${path.split("/").pop() ?? path} (nie ma już w sejfie)` });
+      }
     }
   }
 

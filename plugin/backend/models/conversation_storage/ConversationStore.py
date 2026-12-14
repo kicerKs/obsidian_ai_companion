@@ -13,6 +13,10 @@ class ConversationStore:
         self.conn.execute(
             "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, session_id TEXT, payload TEXT)"
         )
+        # names the user gave to conversations (the default name is derived from the first message)
+        self.conn.execute(
+            "CREATE TABLE IF NOT EXISTS conversation_titles (session_id TEXT PRIMARY KEY, title TEXT NOT NULL)"
+        )
 
     def append(self, session_id: str, message: dict[str, Any]) -> int:
         """Stores a message and returns its row id."""
@@ -86,10 +90,24 @@ class ConversationStore:
             reverse=True,
         )
 
+        titles = dict(self.conn.execute("SELECT session_id, title FROM conversation_titles").fetchall())
         return [
-            ConversationSummary(id=session_id, preview=data["preview"])
+            ConversationSummary(id=session_id, preview=data["preview"], title=titles.get(session_id))
             for session_id, data in ordered
         ]
+
+    def rename_conversation(self, session_id: str, title: str) -> bool:
+        """Gives a stored conversation a name. Returns False when there is no such conversation."""
+        exists = self.conn.execute("SELECT 1 FROM messages WHERE session_id = ? LIMIT 1", (session_id,)).fetchone()
+        if not exists:
+            return False
+        self.conn.execute(
+            "INSERT INTO conversation_titles (session_id, title) VALUES (?, ?) "
+            "ON CONFLICT(session_id) DO UPDATE SET title = excluded.title",
+            (session_id, title),
+        )
+        self.conn.commit()
+        return True
 
     def get_conversation(self, session_id: str) -> ChatConversation | None:
         rows = self.conn.execute(
@@ -113,14 +131,27 @@ class ConversationStore:
                 turn_id = row_id
 
             if role in ("user", "assistant") and isinstance(content, str):
-                messages.append(ConversationMessage(role=role, content=content, turn_id=turn_id))
+                images = payload.get("images") if role == "user" else None
+                messages.append(
+                    ConversationMessage(role=role, content=content, turn_id=turn_id, images=list(images or []))
+                )
 
         return ChatConversation(id=session_id, messages=messages)
+
+    def delete_from(self, session_id: str, first_id: int) -> int:
+        """Removes a message and everything stored after it in the session (used to undo a failed turn)."""
+        cursor = self.conn.execute(
+            "DELETE FROM messages WHERE session_id = ? AND id >= ?",
+            (session_id, first_id),
+        )
+        self.conn.commit()
+        return cursor.rowcount
 
     def delete_conversation(self, session_id: str) -> bool:
         cursor = self.conn.execute(
             "DELETE FROM messages WHERE session_id = ?",
             (session_id,),
         )
+        self.conn.execute("DELETE FROM conversation_titles WHERE session_id = ?", (session_id,))
         self.conn.commit()
         return cursor.rowcount > 0

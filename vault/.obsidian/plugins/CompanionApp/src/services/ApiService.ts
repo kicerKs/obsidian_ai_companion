@@ -1,14 +1,24 @@
 import { requestUrl } from "obsidian";
 import type { ChatMessage, EditProposal } from "../types.js";
 
+/** The backend answered, but with an error. `status` is the HTTP status code. */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 export interface ApiConversationSummary {
   id: string;
   preview: string;
+  /** A name given by the user, if any. */
+  title?: string | null;
 }
 
 export interface ApiConversation {
   id: string;
-  messages: Array<{ role: "user" | "assistant"; content: string; proposals?: EditProposal[] }>;
+  messages: Array<{ role: "user" | "assistant"; content: string; proposals?: EditProposal[]; images?: string[] }>;
 }
 
 export interface ChatReply {
@@ -54,7 +64,10 @@ export class ApiService {
       } catch {
         detail = undefined;
       }
-      throw new Error(typeof detail === "string" ? detail : `Błąd backendu (HTTP ${response.status}).`);
+      throw new ApiError(
+        typeof detail === "string" ? detail : `Błąd backendu (HTTP ${response.status}).`,
+        response.status,
+      );
     }
     return response.json as T;
   }
@@ -71,10 +84,16 @@ export class ApiService {
     return this.request(`/conversations/${encodeURIComponent(id)}`);
   }
 
-  async sendMessage(sessionId: string, message: string, usersAddedContext = ""): Promise<ChatReply> {
+  async sendMessage(
+    sessionId: string,
+    message: string,
+    images: string[] = [],
+    usersAddedContext = "",
+  ): Promise<ChatReply> {
     const result = await this.request<ChatResponse>("/chat", "POST", {
       session_id: sessionId,
       message,
+      images,
       users_added_context: usersAddedContext,
     });
     return { reply: result.reply, proposals: result.proposals ?? [] };
@@ -88,13 +107,17 @@ export class ApiService {
     return this.request(`/proposals/${id}/reject`, "POST");
   }
 
+  renameConversation(id: string, title: string): Promise<ApiConversationSummary> {
+    return this.request(`/conversations/${encodeURIComponent(id)}`, "PATCH", { title });
+  }
+
   deleteConversation(id: string): Promise<{ deleted: boolean }> {
     return this.request(`/conversations/${encodeURIComponent(id)}`, "DELETE");
   }
 }
 
 export function toChatMessage(
-  message: { role: "user" | "assistant"; content: string; proposals?: EditProposal[] },
+  message: { role: "user" | "assistant"; content: string; proposals?: EditProposal[]; images?: string[] },
   index: number,
 ): ChatMessage {
   return {
@@ -103,5 +126,6 @@ export function toChatMessage(
     content: message.content,
     timestamp: Date.now() + index,
     ...(message.proposals?.length ? { proposals: message.proposals } : {}),
+    ...(message.images?.length ? { images: message.images } : {}),
   };
 }
