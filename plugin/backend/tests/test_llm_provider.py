@@ -132,7 +132,7 @@ class ChatControllerTests(unittest.TestCase):
             res = client.post("/chat", json={"session_id": "s1", "message": "hello"})
 
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(res.json(), {"session_id": "s1", "reply": "echo:s1:hello:"})
+        self.assertEqual(res.json(), {"session_id": "s1", "reply": "echo:s1:hello:", "proposals": []})
 
         req = ChatRequest(session_id="s1", message="hi")
         resp = ChatResponse(session_id=req.session_id, reply="ok")

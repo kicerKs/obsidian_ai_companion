@@ -125,6 +125,30 @@
   justify-content: flex-start;
 }
 
+/* Obsidian turns text selection off outside of notes/inputs. Messages must be
+   selectable, so that a sentence can be copied into a note. */
+.ai-chat-bubble,
+.ai-chat-bubble * {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.ai-chat-bubble {
+  cursor: text;
+}
+
+.ai-chat-bubble a,
+.ai-chat-bubble button,
+.ai-chat-bubble summary {
+  cursor: pointer;
+}
+
+.ai-chat-bubble button,
+.ai-chat-bubble summary {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .ai-chat-bubble {
   max-width: 85%;
   padding: 10px 13px;
@@ -140,9 +164,138 @@
   color: var(--text-on-accent);
 }
 
+/* Bot replies: tinted with the accent colour and outlined, so they stand out
+   from the panel (which uses --background-secondary in the sidebar) and from
+   the user's bubbles in every theme. */
 .ai-chat-message.assistant .ai-chat-bubble {
-  background: var(--background-secondary);
+  --ai-chat-bot-bg: var(--background-primary);
+  background: var(--ai-chat-bot-bg);
+  /* themes that draw an icon on horizontal rules (e.g. ITS Theme) paint a
+     patch behind it; it has to match the bubble, not the sidebar */
+  --hr-icon-background: var(--ai-chat-bot-bg);
+  border: 1px solid var(--background-modifier-border);
+  border-left: 3px solid var(--interactive-accent);
   color: var(--text-normal);
+}
+
+@supports (background: color-mix(in srgb, red 10%, blue)) {
+  .ai-chat-message.assistant .ai-chat-bubble {
+    --ai-chat-bot-bg: color-mix(in srgb, var(--interactive-accent) 9%, var(--background-primary));
+  }
+}
+
+/* MARKDOWN IN BOT REPLIES */
+
+.ai-chat-bubble.is-markdown {
+  white-space: normal;
+  min-width: 0;
+}
+
+.ai-chat-markdown {
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.ai-chat-markdown > :first-child {
+  margin-top: 0;
+}
+
+.ai-chat-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.ai-chat-markdown p {
+  margin-block: 0.5em;
+}
+
+/* the panel is narrow, so keep headings modest */
+.ai-chat-markdown h1 { font-size: 1.3em; }
+.ai-chat-markdown h2 { font-size: 1.2em; }
+.ai-chat-markdown h3 { font-size: 1.1em; }
+.ai-chat-markdown h4,
+.ai-chat-markdown h5,
+.ai-chat-markdown h6 { font-size: 1em; }
+.ai-chat-markdown h1,
+.ai-chat-markdown h2,
+.ai-chat-markdown h3,
+.ai-chat-markdown h4,
+.ai-chat-markdown h5,
+.ai-chat-markdown h6 { margin-block: 0.7em 0.3em; }
+
+.ai-chat-markdown pre,
+.ai-chat-markdown table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.ai-chat-markdown table {
+  display: block;
+}
+
+.ai-chat-markdown img {
+  max-width: 100%;
+}
+
+/* Themes such as ITS Theme draw the icon of a horizontal rule as an absolutely
+   positioned ::after. Inside this scrolling list there is no positioned
+   ancestor nearby, so the icon would stay fixed on the screen while the text
+   scrolls. Making the rule its own anchor keeps the icon attached to it
+   (overflow must be visible, otherwise the browser default clips the icon). */
+.ai-chat-markdown hr {
+  position: relative;
+  overflow: visible;
+}
+
+/* hidden by the typewriter until its text is reached */
+.ai-chat-typing-pending {
+  display: none !important;
+}
+
+/* LOADING INDICATOR */
+
+.ai-chat-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 1.5em;
+}
+
+.ai-chat-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  animation: ai-chat-dot-bounce 1.2s infinite ease-in-out;
+}
+
+.ai-chat-dot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.ai-chat-dot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes ai-chat-dot-bounce {
+  0%, 60%, 100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-chat-dot {
+    animation: ai-chat-dot-fade 1.6s infinite ease-in-out;
+  }
+  @keyframes ai-chat-dot-fade {
+    0%, 100% { opacity: 0.35; }
+    50% { opacity: 1; }
+  }
 }
 
 /* EMPTY STATE */
@@ -195,4 +348,116 @@
 .ai-chat-send {
   padding: 5px 12px;
   border-radius: var(--radius-m);
+}
+
+/* PROPOSED NOTE CHANGES */
+
+.ai-chat-proposals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ai-chat-proposal {
+  padding: 8px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  font-size: var(--font-ui-small);
+}
+
+.ai-chat-proposal.is-pending {
+  border-color: var(--interactive-accent);
+}
+
+.ai-chat-proposal-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.ai-chat-proposal-kind {
+  font-weight: 600;
+}
+
+.ai-chat-proposal-status {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.ai-chat-proposal-status.is-pending {
+  color: var(--interactive-accent);
+}
+
+.ai-chat-proposal-status.is-applied {
+  color: var(--color-green);
+}
+
+.ai-chat-proposal-status.is-failed {
+  color: var(--color-red);
+}
+
+.ai-chat-proposal-path {
+  display: block;
+  margin: 2px 0 6px;
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  overflow-wrap: anywhere;
+}
+
+a.ai-chat-proposal-path {
+  color: var(--text-accent);
+}
+
+.ai-chat-proposal-error {
+  margin-bottom: 6px;
+  color: var(--color-red);
+  font-size: var(--font-ui-smaller);
+}
+
+.ai-chat-proposal-details > summary {
+  margin-bottom: 4px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.ai-chat-diff {
+  max-height: 240px;
+  margin: 0;
+  padding: 4px 0;
+  overflow: auto;
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  font-family: var(--font-monospace);
+  font-size: var(--font-smallest);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ai-chat-diff-line {
+  display: block;
+  padding: 0 8px;
+}
+
+.ai-chat-diff-line.is-hunk {
+  color: var(--text-faint);
+}
+
+.ai-chat-diff-line.is-add {
+  background: rgba(var(--color-green-rgb, 8, 185, 78), 0.18);
+}
+
+.ai-chat-diff-line.is-del {
+  background: rgba(var(--color-red-rgb, 251, 70, 76), 0.18);
+}
+
+.ai-chat-proposal-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
 }

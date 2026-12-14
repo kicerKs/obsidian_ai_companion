@@ -50,8 +50,8 @@ def register_vault_tools(
             )
         return vault.search(query=query, folder=clean_folder, limit=clean_limit)
 
-    def read_vault_note(relative_path: str) -> str:
-        return vault.read_note(relative_path=relative_path)
+    def read_vault_note(relative_path: str, offset: int = 0) -> str:
+        return vault.read_note(relative_path=relative_path, offset=offset)
 
     def list_vault_images(query: str | None = None, folder: str | None = None) -> str:
         return vault.format_image_list(query=query, folder=folder)
@@ -99,14 +99,22 @@ def register_vault_tools(
             "type": "function",
             "function": {
                 "name": "read_vault_note",
-                "description": "Read the full contents of a specific note using its relative path from search_vault.",
+                "description": (
+                    "Read a note using its relative path from search_vault. Long notes are returned in parts "
+                    "of about 12000 characters; the reply says which `offset` to use for the next part."
+                ),
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "relative_path": {
                             "type": "string",
                             "description": "Path relative to vault root, e.g. '2. Drużyna/Aragorn.md'",
-                        }
+                        },
+                        "offset": {
+                            "type": "integer",
+                            "description": "Optional character position to start reading from (default 0).",
+                            "default": 0,
+                        },
                     },
                     "required": ["relative_path"],
                 },
