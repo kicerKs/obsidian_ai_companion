@@ -1,4 +1,4 @@
-import type { ChatSession } from "../types.js";
+import type { ChatMessage, ChatSession } from "../types.js";
 import type AIChatPlugin from "../main.js";
 
 export class ChatStorage {
@@ -88,25 +88,39 @@ export class ChatStorage {
     return session;
   }
 
-  async sendMessage(sessionId: string, content: string): Promise<void> {
+  /**
+   * Sends a message and resolves with the assistant's reply.
+   * `onUserMessage` fires right after the user's message is added locally,
+   * i.e. before the (slow) backend call, so the UI can show it together with
+   * a loading indicator.
+   */
+  async sendMessage(
+    sessionId: string,
+    content: string,
+    onUserMessage?: (message: ChatMessage) => void,
+  ): Promise<ChatMessage> {
     const session = this.data.sessions.find((item) => item.id === sessionId);
     if (!session) throw new Error("Nie znaleziono aktywnej rozmowy.");
 
     const now = Date.now();
-    session.messages.push({
+    const userMessage: ChatMessage = {
       id: `user-${now}`, role: "user", content, timestamp: now,
-    });
+    };
+    session.messages.push(userMessage);
     if (session.messages.length === 1) {
       session.title = content.length > 40 ? `${content.slice(0, 40)}…` : content;
     }
+    onUserMessage?.(userMessage);
 
     try {
       const reply = await this.plugin.api.sendMessage(sessionId, content);
-      session.messages.push({
+      const assistantMessage: ChatMessage = {
         id: `assistant-${Date.now()}`, role: "assistant", content: reply, timestamp: Date.now(),
-      });
+      };
+      session.messages.push(assistantMessage);
       session.updatedAt = Date.now();
       await this.refresh();
+      return assistantMessage;
     } catch (error) {
       // Backend zapisuje wiadomość użytkownika przed generowaniem odpowiedzi;
       // odświeżenie historii pozwala zachować stan zgodny z serwerem.
