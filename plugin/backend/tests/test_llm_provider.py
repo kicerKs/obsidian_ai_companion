@@ -18,7 +18,7 @@ def _mock_chat_completion_response(content: str = "Hello!") -> dict:
         "id": "chatcmpl-test",
         "object": "chat.completion",
         "created": 1700000000,
-        "model": "qwen3:8b",
+        "model": "gemma4:12b",
         "choices": [
             {
                 "index": 0,
@@ -36,7 +36,7 @@ class LLMConfigTests(unittest.TestCase):
     def test_from_env_parses_reasoning_effort_and_aliases(self) -> None:
         base_env = {
             "LLM_BASE_URL": "http://localhost:11434/v1",
-            "LLM_MODEL": "qwen3:8b",
+            "LLM_MODEL": "gemma4:12b",
         }
 
         with patch.dict(os.environ, base_env, clear=True):
@@ -69,10 +69,10 @@ class LLMProviderTests(unittest.TestCase):
         cfg = LLMConfig(
             base_url="http://localhost:11434/v1",
             api_key="ollama",
-            model="qwen3:8b",
+            model="gemma4:12b",
         )
         provider = LLMProvider(cfg)
-        self.assertEqual(provider.config.model, "qwen3:8b")
+        self.assertEqual(provider.config.model, "gemma4:12b")
 
     def test_omits_reasoning_effort_and_tools_when_unset(self) -> None:
         captured_bodies: list[dict] = []
@@ -85,7 +85,7 @@ class LLMProviderTests(unittest.TestCase):
             cfg = LLMConfig(
                 base_url="http://localhost:11434/v1",
                 api_key="ollama",
-                model="llama3.1:8b",
+                model="gemma4:12b",
                 reasoning_effort=None,
             )
             provider = LLMProvider(cfg, http_client=http_client)
@@ -108,7 +108,7 @@ class LLMProviderTests(unittest.TestCase):
             cfg = LLMConfig(
                 base_url="http://localhost:11434/v1",
                 api_key="ollama",
-                model="qwen3:8b",
+                model="gemma4:12b",
                 reasoning_effort="none",
             )
             provider = LLMProvider(cfg, http_client=http_client)
