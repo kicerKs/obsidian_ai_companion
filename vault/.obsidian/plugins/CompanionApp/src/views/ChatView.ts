@@ -1,6 +1,7 @@
 import { ItemView, Keymap, MarkdownRenderer, Notice, WorkspaceLeaf } from "obsidian";
 import AIChatPlugin from "../main.js";
 import type { ChatMessage, ChatSession } from "../types.js";
+import { renderProposals } from "./ProposalCard.js";
 import { typewrite, type TypewriterHandle } from "../utils/typewriter.js";
 
 export const VIEW_TYPE_CHAT = "ai-chat-view";
@@ -225,11 +226,23 @@ export class ChatView extends ItemView {
       return;
     }
 
+    // proposed note changes appear under the text, once it is fully shown
+    const showProposals = (): void => {
+      if (!message.proposals?.length) return;
+      renderProposals(bubble, message.proposals, { app: this.app, api: this.plugin.api });
+      onProgress();
+    };
+
     if (animate && body.isConnected) {
       this.activeTyping = typewrite(body, {
         onProgress,
-        onDone: () => { this.activeTyping = null; },
+        onDone: () => {
+          this.activeTyping = null;
+          showProposals();
+        },
       });
+    } else {
+      showProposals();
     }
   }
 

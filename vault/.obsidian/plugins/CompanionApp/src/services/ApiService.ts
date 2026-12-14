@@ -1,5 +1,5 @@
 import { requestUrl } from "obsidian";
-import type { ChatMessage } from "../types.js";
+import type { ChatMessage, EditProposal } from "../types.js";
 
 export interface ApiConversationSummary {
   id: string;
@@ -8,12 +8,18 @@ export interface ApiConversationSummary {
 
 export interface ApiConversation {
   id: string;
-  messages: Array<{ role: "user" | "assistant"; content: string }>;
+  messages: Array<{ role: "user" | "assistant"; content: string; proposals?: EditProposal[] }>;
+}
+
+export interface ChatReply {
+  reply: string;
+  proposals: EditProposal[];
 }
 
 interface ChatResponse {
   session_id: string;
   reply: string;
+  proposals?: EditProposal[];
 }
 
 export class ApiService {
@@ -26,24 +32,31 @@ export class ApiService {
   }
 
   private async request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+    let response;
     try {
-      const response = await requestUrl({
+      response = await requestUrl({
         url: `${this.baseUrl}${path}`,
         method,
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         headers: body === undefined ? undefined : { "Content-Type": "application/json" },
         throw: false,
       });
-
-      if (response.status < 200 || response.status >= 300) {
-        const detail = response.json?.detail;
-        throw new Error(typeof detail === "string" ? detail : `HTTP ${response.status}`);
-      }
-      return response.json as T;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(`Nie można połączyć się z backendem (${this.baseUrl}). ${message}`);
     }
+
+    if (response.status < 200 || response.status >= 300) {
+      // the backend answered, so this is not a connection problem: show what it said
+      let detail: unknown;
+      try {
+        detail = (response.json as { detail?: unknown } | null)?.detail;
+      } catch {
+        detail = undefined;
+      }
+      throw new Error(typeof detail === "string" ? detail : `Błąd backendu (HTTP ${response.status}).`);
+    }
+    return response.json as T;
   }
 
   health(): Promise<{ status: string; model?: string }> {
@@ -58,13 +71,21 @@ export class ApiService {
     return this.request(`/conversations/${encodeURIComponent(id)}`);
   }
 
-  async sendMessage(sessionId: string, message: string, usersAddedContext = ""): Promise<string> {
+  async sendMessage(sessionId: string, message: string, usersAddedContext = ""): Promise<ChatReply> {
     const result = await this.request<ChatResponse>("/chat", "POST", {
       session_id: sessionId,
       message,
       users_added_context: usersAddedContext,
     });
-    return result.reply;
+    return { reply: result.reply, proposals: result.proposals ?? [] };
+  }
+
+  applyProposal(id: number): Promise<EditProposal> {
+    return this.request(`/proposals/${id}/apply`, "POST");
+  }
+
+  rejectProposal(id: number): Promise<EditProposal> {
+    return this.request(`/proposals/${id}/reject`, "POST");
   }
 
   deleteConversation(id: string): Promise<{ deleted: boolean }> {
@@ -73,7 +94,7 @@ export class ApiService {
 }
 
 export function toChatMessage(
-  message: { role: "user" | "assistant"; content: string },
+  message: { role: "user" | "assistant"; content: string; proposals?: EditProposal[] },
   index: number,
 ): ChatMessage {
   return {
@@ -81,5 +102,6 @@ export function toChatMessage(
     role: message.role,
     content: message.content,
     timestamp: Date.now() + index,
+    ...(message.proposals?.length ? { proposals: message.proposals } : {}),
   };
 }

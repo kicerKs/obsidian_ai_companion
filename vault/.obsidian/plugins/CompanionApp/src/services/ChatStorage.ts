@@ -1,4 +1,5 @@
 import type { ChatMessage, ChatSession } from "../types.js";
+import { toChatMessage } from "./ApiService.js";
 import type AIChatPlugin from "../main.js";
 
 export class ChatStorage {
@@ -39,12 +40,7 @@ export class ChatStorage {
   async loadSession(id: string): Promise<ChatSession> {
     const remote = await this.plugin.api.getConversation(id);
     const session = this.data.sessions.find((item) => item.id === id);
-    const messages = remote.messages.map((message, index) => ({
-      id: `message-${index}`,
-      role: message.role,
-      content: message.content,
-      timestamp: Date.now() + index,
-    }));
+    const messages = remote.messages.map((message, index) => toChatMessage(message, index));
     const loaded: ChatSession = session ?? {
       id,
       title: messages.find((m) => m.role === "user")?.content.slice(0, 40) || "Rozmowa",
@@ -113,9 +109,10 @@ export class ChatStorage {
     onUserMessage?.(userMessage);
 
     try {
-      const reply = await this.plugin.api.sendMessage(sessionId, content);
+      const { reply, proposals } = await this.plugin.api.sendMessage(sessionId, content);
       const assistantMessage: ChatMessage = {
         id: `assistant-${Date.now()}`, role: "assistant", content: reply, timestamp: Date.now(),
+        ...(proposals.length ? { proposals } : {}),
       };
       session.messages.push(assistantMessage);
       session.updatedAt = Date.now();

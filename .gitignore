@@ -46,3 +46,5 @@ plugin/backend/ir/*_out.md
 
 .rag_index/
 sessions.db
+
+.edit_backups/

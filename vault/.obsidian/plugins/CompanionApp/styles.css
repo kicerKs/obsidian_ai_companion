@@ -1,3 +1,4 @@
+
 .ai-chat-view {
   display: flex;
   flex-direction: column;
@@ -122,6 +123,30 @@
 
 .ai-chat-message.assistant {
   justify-content: flex-start;
+}
+
+/* Obsidian turns text selection off outside of notes/inputs. Messages must be
+   selectable, so that a sentence can be copied into a note. */
+.ai-chat-bubble,
+.ai-chat-bubble * {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.ai-chat-bubble {
+  cursor: text;
+}
+
+.ai-chat-bubble a,
+.ai-chat-bubble button,
+.ai-chat-bubble summary {
+  cursor: pointer;
+}
+
+.ai-chat-bubble button,
+.ai-chat-bubble summary {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .ai-chat-bubble {
@@ -323,4 +348,116 @@
 .ai-chat-send {
   padding: 5px 12px;
   border-radius: var(--radius-m);
+}
+
+/* PROPOSED NOTE CHANGES */
+
+.ai-chat-proposals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ai-chat-proposal {
+  padding: 8px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  font-size: var(--font-ui-small);
+}
+
+.ai-chat-proposal.is-pending {
+  border-color: var(--interactive-accent);
+}
+
+.ai-chat-proposal-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.ai-chat-proposal-kind {
+  font-weight: 600;
+}
+
+.ai-chat-proposal-status {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.ai-chat-proposal-status.is-pending {
+  color: var(--interactive-accent);
+}
+
+.ai-chat-proposal-status.is-applied {
+  color: var(--color-green);
+}
+
+.ai-chat-proposal-status.is-failed {
+  color: var(--color-red);
+}
+
+.ai-chat-proposal-path {
+  display: block;
+  margin: 2px 0 6px;
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  overflow-wrap: anywhere;
+}
+
+a.ai-chat-proposal-path {
+  color: var(--text-accent);
+}
+
+.ai-chat-proposal-error {
+  margin-bottom: 6px;
+  color: var(--color-red);
+  font-size: var(--font-ui-smaller);
+}
+
+.ai-chat-proposal-details > summary {
+  margin-bottom: 4px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.ai-chat-diff {
+  max-height: 240px;
+  margin: 0;
+  padding: 4px 0;
+  overflow: auto;
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  font-family: var(--font-monospace);
+  font-size: var(--font-smallest);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ai-chat-diff-line {
+  display: block;
+  padding: 0 8px;
+}
+
+.ai-chat-diff-line.is-hunk {
+  color: var(--text-faint);
+}
+
+.ai-chat-diff-line.is-add {
+  background: rgba(var(--color-green-rgb, 8, 185, 78), 0.18);
+}
+
+.ai-chat-diff-line.is-del {
+  background: rgba(var(--color-red-rgb, 251, 70, 76), 0.18);
+}
+
+.ai-chat-proposal-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
 }

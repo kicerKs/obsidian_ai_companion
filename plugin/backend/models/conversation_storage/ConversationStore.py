@@ -14,12 +14,14 @@ class ConversationStore:
             "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, session_id TEXT, payload TEXT)"
         )
 
-    def append(self, session_id: str, message: dict[str, Any]) -> None:
-        self.conn.execute(
+    def append(self, session_id: str, message: dict[str, Any]) -> int:
+        """Stores a message and returns its row id."""
+        cursor = self.conn.execute(
             "INSERT INTO messages (session_id, payload) VALUES (?, ?)",
             (session_id, json.dumps(message)),
         )
         self.conn.commit()
+        return int(cursor.lastrowid)
 
     def get_window(self, session_id: str, limit: int) -> list[dict[str, Any]]:
         rows = self.conn.execute(
@@ -91,7 +93,7 @@ class ConversationStore:
 
     def get_conversation(self, session_id: str) -> ChatConversation | None:
         rows = self.conn.execute(
-            "SELECT payload FROM messages "
+            "SELECT id, payload FROM messages "
             "WHERE session_id = ? ORDER BY id ASC",
             (session_id,),
         ).fetchall()
@@ -100,14 +102,18 @@ class ConversationStore:
             return None
 
         messages: list[ConversationMessage] = []
+        turn_id: int | None = None  # a turn starts with the user's message
 
-        for (payload_text,) in rows:
+        for row_id, payload_text in rows:
             payload = json.loads(payload_text)
             role = payload.get("role")
             content = payload.get("content")
 
+            if role == "user":
+                turn_id = row_id
+
             if role in ("user", "assistant") and isinstance(content, str):
-                messages.append(ConversationMessage(role=role, content=content))
+                messages.append(ConversationMessage(role=role, content=content, turn_id=turn_id))
 
         return ChatConversation(id=session_id, messages=messages)
 

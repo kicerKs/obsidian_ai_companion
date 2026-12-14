@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "2. Świat/NPC/Grimsvale/Sir Keren.md",
+                "file": "2. Świat/Miasta/Gal-Kahldur.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Sir Keren"
+              "title": "Gal-Kahldur"
             }
           }
         ]
@@ -273,7 +273,7 @@
       }
     ],
     "direction": "horizontal",
-    "width": 683.5
+    "width": 1094.5
   },
   "left-ribbon": {
     "hiddenItems": {
@@ -296,8 +296,11 @@
       "sample-plugin:Open AI Chat": false
     }
   },
-  "active": "36f05c32e12dcb88",
+  "active": "490ba5c8197de0ca",
   "lastOpenFiles": [
+    "2. Świat/NPC/Grimsvale/Sir Keren.md",
+    "2. Świat/Miasta/Gal-Kahldur.md",
+    "2. Świat/Miasta",
     "2. Świat/NPC/Aeloria/Theran Mostern.md",
     "2. Świat/NPC/Al-Shabah/Haleem Saadid.md",
     "2. Świat/NPC/Aldaria/Humbert Valeyr.md",
@@ -322,8 +325,6 @@
     "2. Świat/NPC/Aldaria/Albert Tailsan.md",
     "2. Świat/Miejsca/Aldaria (kontynent)/Mapa i geografia.md",
     "2. Świat/Miejsca/Aldaria (kontynent)/Równiny Grim/Alvasgrove/Kasztel Lyonhall.md",
-    "2. Świat/Miejsca/Aldaria (kontynent)/Pustynia El-Shemmet/Trasa patrolu.md",
-    "2. Świat/Miejsca/Aldaria (kontynent)/Pustynia El-Shemmet/Laboratorium prac nad Pieśnią.md",
     "D&D.zip",
     "2. Świat/Panteon/Bóstwa/Bóstwa.base",
     "2. Świat/NPC/Icespire",
@@ -333,7 +334,6 @@
     "2. Świat/NPC/NPC.base",
     "2. Świat/Zielnik",
     "1. Kampanie/Gwardia Aldarii/Sesje/Sesja 6",
-    "1. Kampanie/Gwardia Aldarii/Sesje/Sesja 5",
     "z_Assets/Lokacje/aeloria.jpeg",
     "Pasted image 20260731074456.png",
     "z_Assets/Lokacje/aldaria.webp",

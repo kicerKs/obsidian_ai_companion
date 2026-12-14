@@ -101,8 +101,16 @@ class VaultService:
         ]
         return "\n\n".join(results)
 
-    def read_note(self, relative_path: str) -> str:
+    def read_note(self, relative_path: str, offset: int = 0, max_chars: int = 12000) -> str:
         target = (self.vault_root / relative_path).resolve()
         if self.vault_root not in target.parents or not target.is_file():
             return f"Note '{relative_path}' not found in vault."
-        return target.read_text(encoding="utf-8", errors="ignore")[:4000]
+        text = target.read_text(encoding="utf-8", errors="ignore")
+        start = max(0, int(offset or 0))
+        end = start + max_chars
+        if end >= len(text):
+            return text[start:]
+        return (
+            f"{text[start:end]}\n\n[... truncated: showing characters {start}-{end} of {len(text)}. "
+            f"Call read_vault_note again with offset={end} to continue.]"
+        )
