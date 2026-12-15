@@ -1,6 +1,8 @@
 import type { ChatMessage, ChatSession } from "../types.js";
-import { toChatMessage } from "./ApiService.js";
+import { ApiError, toChatMessage } from "./ApiService.js";
 import type AIChatPlugin from "../main.js";
+
+export const MAX_TITLE_LENGTH = 80;
 
 export class ChatStorage {
   data: { activeSessionId: string | null; sessions: ChatSession[] } = {
@@ -27,9 +29,13 @@ export class ChatStorage {
     const previous = new Map(this.data.sessions.map((session) => [session.id, session]));
     this.data.sessions = summaries.map((summary) => {
       const existing = previous.get(summary.id);
-      return existing ?? {
+      if (existing) {
+        if (summary.title && !existing.titleNotSynced) existing.title = summary.title;
+        return existing;
+      }
+      return {
         id: summary.id,
-        title: summary.preview || "Rozmowa",
+        title: summary.title || summary.preview || "Rozmowa",
         messages: [],
         createdAt: Date.now(),
         updatedAt: Date.now(),
@@ -38,8 +44,15 @@ export class ChatStorage {
   }
 
   async loadSession(id: string): Promise<ChatSession> {
-    const remote = await this.plugin.api.getConversation(id);
     const session = this.data.sessions.find((item) => item.id === id);
+    let remote;
+    try {
+      remote = await this.plugin.api.getConversation(id);
+    } catch (error) {
+      // a new chat exists only in the plugin until its first message is answered
+      if (session && error instanceof ApiError && error.status === 404) return session;
+      throw error;
+    }
     const messages = remote.messages.map((message, index) => toChatMessage(message, index));
     const loaded: ChatSession = session ?? {
       id,
@@ -89,48 +102,110 @@ export class ChatStorage {
    * `onUserMessage` fires right after the user's message is added locally,
    * i.e. before the (slow) backend call, so the UI can show it together with
    * a loading indicator.
+   *
+   * If the backend cannot answer it stores nothing, so on failure the message is only marked as
+   * failed here (see `discardFailed`) and the error is rethrown.
    */
   async sendMessage(
     sessionId: string,
     content: string,
+    images: string[] = [],
     onUserMessage?: (message: ChatMessage) => void,
   ): Promise<ChatMessage> {
     const session = this.data.sessions.find((item) => item.id === sessionId);
     if (!session) throw new Error("Nie znaleziono aktywnej rozmowy.");
 
+    // an earlier message that failed was never stored: it must not stay once the user moves on
+    session.messages = session.messages.filter((message) => message.status !== "failed");
+
     const now = Date.now();
     const userMessage: ChatMessage = {
       id: `user-${now}`, role: "user", content, timestamp: now,
+      ...(images.length ? { images } : {}),
     };
     session.messages.push(userMessage);
-    if (session.messages.length === 1) {
-      session.title = content.length > 40 ? `${content.slice(0, 40)}…` : content;
+    if (session.messages.length === 1 && !session.titleNotSynced) {
+      session.title = this.titleFor(content); // a name the user already gave is kept
     }
     onUserMessage?.(userMessage);
 
     try {
-      const { reply, proposals } = await this.plugin.api.sendMessage(sessionId, content);
+      const { reply, proposals } = await this.plugin.api.sendMessage(sessionId, content, images);
       const assistantMessage: ChatMessage = {
         id: `assistant-${Date.now()}`, role: "assistant", content: reply, timestamp: Date.now(),
         ...(proposals.length ? { proposals } : {}),
       };
       session.messages.push(assistantMessage);
       session.updatedAt = Date.now();
+      if (session.titleNotSynced) await this.syncTitle(session);
       await this.refresh();
       return assistantMessage;
     } catch (error) {
-      // Backend zapisuje wiadomość użytkownika przed generowaniem odpowiedzi;
-      // odświeżenie historii pozwala zachować stan zgodny z serwerem.
-      try { await this.loadSession(sessionId); } catch { /* zachowaj lokalny wpis */ }
+      userMessage.status = "failed";
+      userMessage.error = error instanceof Error ? error.message : String(error);
       throw error;
     }
   }
 
+  /** Removes a failed message from the chat and returns it (so it can be retried or edited). */
+  discardFailed(sessionId: string, messageId: string): ChatMessage | undefined {
+    const session = this.data.sessions.find((item) => item.id === sessionId);
+    const message = session?.messages.find((item) => item.id === messageId && item.status === "failed");
+    if (!session || !message) return undefined;
+    session.messages = session.messages.filter((item) => item !== message);
+    if (session.messages.length === 0) session.title = "Nowy czat";
+    return message;
+  }
+
+  /**
+   * Gives a chat a new name. Returns an error message for the user when the name is not acceptable.
+   * A chat that has no answered message yet exists only here, so its name is sent once it is stored.
+   */
+  async renameSession(id: string, rawTitle: string): Promise<void> {
+    const session = this.data.sessions.find((item) => item.id === id);
+    if (!session) throw new Error("Nie znaleziono rozmowy.");
+    const title = rawTitle.split(/\s+/).filter(Boolean).join(" ");
+    if (!title) throw new Error("Nazwa rozmowy nie może być pusta.");
+    if (title.length > MAX_TITLE_LENGTH) {
+      throw new Error(`Nazwa rozmowy może mieć maksymalnie ${MAX_TITLE_LENGTH} znaków.`);
+    }
+    if (title === session.title) return;
+
+    try {
+      await this.plugin.api.renameConversation(id, title);
+      session.titleNotSynced = false;
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) throw error;
+      session.titleNotSynced = true; // not stored on the backend yet: sent after the first answer
+    }
+    session.title = title;
+  }
+
+  private async syncTitle(session: ChatSession): Promise<void> {
+    try {
+      await this.plugin.api.renameConversation(session.id, session.title);
+      session.titleNotSynced = false;
+    } catch {
+      // stays marked; it is tried again after the next answer
+    }
+  }
+
+  private titleFor(content: string): string {
+    const text = content.trim();
+    if (!text) return "Obraz";
+    return text.length > 40 ? `${text.slice(0, 40)}…` : text;
+  }
+
   async deleteSession(id: string): Promise<void> {
-    await this.plugin.api.deleteConversation(id);
+    try {
+      await this.plugin.api.deleteConversation(id);
+    } catch (error) {
+      // nothing was ever stored for a chat without an answered message: there is nothing to delete
+      if (!(error instanceof ApiError && error.status === 404)) throw error;
+    }
     this.data.sessions = this.data.sessions.filter((session) => session.id !== id);
     if (this.data.activeSessionId === id) {
-      this.data.activeSessionId = this.data.sessions[0]?.id ?? null;
+      this.data.activeSessionId = this.getSessions()[0]?.id ?? null;
       this.plugin.settings.activeSessionId = this.data.activeSessionId;
       if (this.data.activeSessionId) await this.loadSession(this.data.activeSessionId);
       await this.plugin.saveSettings();

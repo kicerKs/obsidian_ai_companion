@@ -122,7 +122,7 @@ class LLMProviderTests(unittest.TestCase):
 class ChatControllerTests(unittest.TestCase):
     def test_post_chat_validates_and_serializes_dataclasses(self) -> None:
         class FakeAgent:
-            def run_turn(self, session_id: str, message: str, users_added_context: str = "") -> str:
+            def run_turn(self, session_id: str, message: str, users_added_context: str = "", images=None) -> str:
                 return f"echo:{session_id}:{message}:{users_added_context}"
 
         app = FastAPI()

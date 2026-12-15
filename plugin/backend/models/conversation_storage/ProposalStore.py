@@ -79,6 +79,12 @@ class ProposalStore:
         )
         self.conn.commit()
 
+    def delete_for_turn(self, session_id: str, turn_id: int) -> None:
+        self.conn.execute(
+            "DELETE FROM proposals WHERE session_id = ? AND turn_id >= ?", (session_id, turn_id)
+        )
+        self.conn.commit()
+
     def delete_for_session(self, session_id: str) -> None:
         self.conn.execute("DELETE FROM proposals WHERE session_id = ?", (session_id,))
         self.conn.commit()

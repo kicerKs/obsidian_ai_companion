@@ -8,7 +8,11 @@ from models.dataclasses.ChatConversation import (
     ChatConversation,
     ConversationSummary,
     DeleteConversationResponse,
+    RenameConversationRequest,
 )
+
+
+MAX_TITLE_LENGTH = 80
 
 
 def create_history_router(store: ConversationStore, proposals: ProposalStore | None = None) -> APIRouter:
@@ -39,6 +43,17 @@ def create_history_router(store: ConversationStore, proposals: ProposalStore | N
                     reply.proposals = items
 
         return conversation
+
+    @router.patch("/{conversation_id}", response_model=ConversationSummary)
+    def rename_conversation(conversation_id: str, body: RenameConversationRequest) -> ConversationSummary:
+        title = " ".join(body.title.split())  # no line breaks, no runs of spaces
+        if not title:
+            raise HTTPException(status_code=400, detail="Nazwa rozmowy nie może być pusta.")
+        if len(title) > MAX_TITLE_LENGTH:
+            raise HTTPException(status_code=400, detail=f"Nazwa rozmowy może mieć maksymalnie {MAX_TITLE_LENGTH} znaków.")
+        if not store.rename_conversation(conversation_id, title):
+            raise HTTPException(status_code=404, detail="Conversation not found")
+        return next(c for c in store.list_conversations() if c.id == conversation_id)
 
     @router.delete(
         "/{conversation_id}",

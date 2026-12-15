@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "2. Świat/Miasta/Gal-Kahldur.md",
+                "file": "2. Mechaniki/Specjalizacje.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Gal-Kahldur"
+              "title": "Specjalizacje"
             }
           }
         ]
@@ -162,7 +162,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "2. Świat/Panteon/Bóstwa/Umberlee.md",
+                "file": "2. Mechaniki/Specjalizacje.md",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
@@ -177,8 +177,8 @@
             "state": {
               "type": "time-calendar-view",
               "state": {},
-              "icon": "lucide-ghost",
-              "title": "time-calendar-view"
+              "icon": "calendar",
+              "title": "Calendar of Harptos"
             }
           },
           {
@@ -187,8 +187,8 @@
             "state": {
               "type": "time-day-view",
               "state": {},
-              "icon": "lucide-ghost",
-              "title": "time-day-view"
+              "icon": "sun",
+              "title": "Day view"
             }
           },
           {
@@ -197,8 +197,8 @@
             "state": {
               "type": "time-control-view",
               "state": {},
-              "icon": "lucide-ghost",
-              "title": "time-control-view"
+              "icon": "command",
+              "title": "Time controls"
             }
           },
           {
@@ -207,8 +207,8 @@
             "state": {
               "type": "initiative-tracker-view",
               "state": {},
-              "icon": "lucide-ghost",
-              "title": "initiative-tracker-view"
+              "icon": "initiative-tracker",
+              "title": "Initiative Tracker"
             }
           },
           {
@@ -217,8 +217,8 @@
             "state": {
               "type": "todoseq-view",
               "state": {},
-              "icon": "lucide-ghost",
-              "title": "todoseq-view"
+              "icon": "list-todo",
+              "title": "TODOseq"
             }
           },
           {
@@ -242,7 +242,7 @@
             }
           },
           {
-            "id": "36f05c32e12dcb88",
+            "id": "0bf48e0136f4834d",
             "type": "leaf",
             "state": {
               "type": "ai-chat-view",
@@ -273,10 +273,11 @@
       }
     ],
     "direction": "horizontal",
-    "width": 1094.5
+    "width": 987.5
   },
   "left-ribbon": {
     "hiddenItems": {
+      "companion-app:Open AI chat": false,
       "command-palette:Otwórz paletę poleceń": false,
       "switcher:Otwórz okno szybkiego wyboru": false,
       "graph:Otwórz podgląd grafu": false,
@@ -292,14 +293,20 @@
       "ttrpg-tools-time:Open TTRPG Tools - Time: Event editor": false,
       "ttrpg-tools-time:Open TTRPG Tools - Time: Controls": false,
       "ttrpg-tools-time:Open TTRPG Tools - Time: Timeline": false,
-      "ttrpg-tools-time:Open TTRPG Tools - Time: Timeline filters": false,
-      "sample-plugin:Open AI Chat": false
+      "ttrpg-tools-time:Open TTRPG Tools - Time: Timeline filters": false
     }
   },
-  "active": "490ba5c8197de0ca",
+  "active": "0bf48e0136f4834d",
   "lastOpenFiles": [
-    "2. Świat/NPC/Grimsvale/Sir Keren.md",
+    "z_Assets/Lokacje/aldaria.webp",
+    "z_Assets/Lokacje/aeloria.jpeg",
+    "3. Bestiariusz/Drow.md",
+    "3. Bestiariusz/Drow Distiller.md",
+    "3. Bestiariusz/Air Elementals.md",
+    "Pasted image 20261214213738.png",
     "2. Świat/Miasta/Gal-Kahldur.md",
+    "2. Mechaniki/Specjalizacje.md",
+    "2. Świat/NPC/Grimsvale/Sir Keren.md",
     "2. Świat/Miasta",
     "2. Świat/NPC/Aeloria/Theran Mostern.md",
     "2. Świat/NPC/Al-Shabah/Haleem Saadid.md",
@@ -320,11 +327,6 @@
     "2. Świat/NPC/Icespire/Erling Faraldson.md",
     "2. Świat/NPC/Anastasia Winterbourne.md",
     "2. Świat/NPC/Aldaria/Rosaline Tailsan.md",
-    "2. Świat/NPC/Aldaria/Tara Melegris.md",
-    "2. Świat/NPC/Aldaria/Aurelia Tailsan.md",
-    "2. Świat/NPC/Aldaria/Albert Tailsan.md",
-    "2. Świat/Miejsca/Aldaria (kontynent)/Mapa i geografia.md",
-    "2. Świat/Miejsca/Aldaria (kontynent)/Równiny Grim/Alvasgrove/Kasztel Lyonhall.md",
     "D&D.zip",
     "2. Świat/Panteon/Bóstwa/Bóstwa.base",
     "2. Świat/NPC/Icespire",
@@ -334,9 +336,7 @@
     "2. Świat/NPC/NPC.base",
     "2. Świat/Zielnik",
     "1. Kampanie/Gwardia Aldarii/Sesje/Sesja 6",
-    "z_Assets/Lokacje/aeloria.jpeg",
     "Pasted image 20260731074456.png",
-    "z_Assets/Lokacje/aldaria.webp",
     "1. GM Screen/1. GM Screen.canvas"
   ]
 }

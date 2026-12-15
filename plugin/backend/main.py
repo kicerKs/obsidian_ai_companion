@@ -8,6 +8,7 @@ from models.conversation_storage.ConversationStore import ConversationStore
 from models.conversation_storage.ProposalStore import ProposalStore
 from models.dataclasses.LLLMConfig import LLMConfig
 from services.AgentService import AgentService
+from services.ImageAttachmentService import ImageAttachmentService
 from services.Dnd5eApiService import Dnd5eApiService
 from services.LLMProvider import LLMProvider
 from services.NoteEditService import NoteEditService
@@ -38,7 +39,14 @@ register_vault_tools(registry, vault_service, rag_service)
 note_edit_service = NoteEditService(vault_service, proposal_store, on_note_changed=rag_service.sync_vault)
 register_note_edit_tools(registry, note_edit_service)
 
-agent = AgentService(provider=provider, tools=registry, store=store)
+image_service = ImageAttachmentService(vault_service)
+agent = AgentService(
+    provider=provider,
+    tools=registry,
+    store=store,
+    images=image_service,
+    on_turn_rolled_back=proposal_store.delete_for_turn,
+)
 
 
 @asynccontextmanager
@@ -49,7 +57,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="D&D GM Assistant Backend", lifespan=lifespan)
-app.include_router(create_chat_router(agent, proposal_store))
+app.include_router(create_chat_router(agent, proposal_store, image_service))
 app.include_router(create_history_router(store, proposal_store))
 app.include_router(create_proposal_router(note_edit_service))
 

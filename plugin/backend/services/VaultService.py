@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 
 IGNORED_DIRS = {".obsidian", "z_Assets", "z_Templates"}
+IGNORED_SEARCH_TERMS = {"md"}  # a file extension is not a search word (the model likes to search for ".md")
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
 
 
@@ -67,9 +68,12 @@ class VaultService:
         return files
 
     def search(self, query: str, folder: str | None = None, limit: int = 5) -> str:
-        terms = [t for t in re.findall(r"\w+", query.lower()) if len(t) > 1]
+        terms = [t for t in re.findall(r"\w+", query.lower()) if len(t) > 1 and t not in IGNORED_SEARCH_TERMS]
         if not terms:
-            return "Please provide a more specific search query."
+            return (
+                "Please provide a query with real words (wildcards like '*' or '.md' do not work). "
+                "To see which notes exist in a folder, use list_vault_notes."
+            )
 
         scored_chunks: list[tuple[int, str, str]] = []
 
@@ -100,6 +104,33 @@ class VaultService:
             for score, path, snippet in scored_chunks[:limit]
         ]
         return "\n\n".join(results)
+
+    def list_notes(self, folder: str | None = None, limit: int = 200) -> str:
+        """Lists note paths (and the sub-folders) under a folder, so the model can browse instead of guessing queries."""
+        clean = folder.strip().strip("/\\") if folder else ""
+        base = (self.vault_root / clean).resolve() if clean else self.vault_root
+        if not base.is_dir() or not self.is_within_vault(base):
+            return f"Folder '{folder}' not found in vault. Call list_vault_notes without a folder to see the top level."
+
+        notes = sorted(p.relative_to(self.vault_root).as_posix() for p in self._iter_markdown_files(clean or None))
+        subfolders = sorted(
+            {
+                p.relative_to(self.vault_root).as_posix()
+                for p in base.iterdir()
+                if p.is_dir() and p.name not in IGNORED_DIRS and not p.name.startswith(".")
+            }
+        )
+        lines = [f"Folder: {clean or '(vault root)'}"]
+        if subfolders:
+            lines.append("Sub-folders:\n" + "\n".join(f"  {name}/" for name in subfolders))
+        if not notes:
+            lines.append("No notes found.")
+        else:
+            shown = notes[:limit]
+            lines.append(f"Notes ({len(notes)} total, including sub-folders):\n" + "\n".join(f"  {n}" for n in shown))
+            if len(notes) > limit:
+                lines.append(f"[... {len(notes) - limit} more; list a sub-folder to narrow down]")
+        return "\n".join(lines)
 
     def read_note(self, relative_path: str, offset: int = 0, max_chars: int = 12000) -> str:
         target = (self.vault_root / relative_path).resolve()

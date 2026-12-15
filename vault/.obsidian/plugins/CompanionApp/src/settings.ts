@@ -1,20 +1,20 @@
 import { App, PluginSettingTab, Setting } from 'obsidian';
-import MyPlugin from './main.js';
+import AIChatPlugin from './main.js';
 
-export interface MyPluginSettings {
+export interface CompanionSettings {
   backendUrl: string;
   activeSessionId: string | null;
 }
 
-export const DEFAULT_SETTINGS: MyPluginSettings = {
+export const DEFAULT_SETTINGS: CompanionSettings = {
   backendUrl: 'http://127.0.0.1:8000',
   activeSessionId: null,
 };
 
-export class SampleSettingTab extends PluginSettingTab {
-  plugin: MyPlugin;
+export class CompanionSettingTab extends PluginSettingTab {
+  plugin: AIChatPlugin;
 
-  constructor(app: App, plugin: MyPlugin) {
+  constructor(app: App, plugin: AIChatPlugin) {
     super(app, plugin);
     this.plugin = plugin;
   }

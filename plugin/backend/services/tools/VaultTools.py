@@ -53,6 +53,9 @@ def register_vault_tools(
     def read_vault_note(relative_path: str, offset: int = 0) -> str:
         return vault.read_note(relative_path=relative_path, offset=offset)
 
+    def list_vault_notes(folder: str | None = None) -> str:
+        return vault.list_notes(folder=folder)
+
     def list_vault_images(query: str | None = None, folder: str | None = None) -> str:
         return vault.format_image_list(query=query, folder=folder)
 
@@ -65,7 +68,8 @@ def register_vault_tools(
                     "Hybrid search (semantic + keyword) across the D&D campaign Markdown vault "
                     "for NPCs, sessions, world lore, mechanics, or monsters. "
                     "Works with both exact names/keywords and natural-language concepts or questions. "
-                    "Returns matching note snippets and relative paths."
+                    "Returns matching note snippets and relative paths. Needs real words: wildcards such as '*' do not work "
+                    "(use list_vault_notes to browse a folder)."
                 ),
                 "parameters": {
                     "type": "object",
@@ -92,6 +96,31 @@ def register_vault_tools(
             },
         },
         search_vault,
+    )
+
+    registry.register(
+        {
+            "type": "function",
+            "function": {
+                "name": "list_vault_notes",
+                "description": (
+                    "List the notes (and sub-folders) inside a vault folder. Use it to browse a category "
+                    "(e.g. all gods, all NPCs) when you need every note of a kind: search_vault only finds "
+                    "notes by words, it cannot enumerate a folder. Then read the relevant notes with "
+                    "read_vault_note. Without `folder` it shows the top level of the vault."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "folder": {
+                            "type": "string",
+                            "description": "Folder relative to the vault root, e.g. '2. Świat/Panteon'",
+                        },
+                    },
+                },
+            },
+        },
+        list_vault_notes,
     )
 
     registry.register(
