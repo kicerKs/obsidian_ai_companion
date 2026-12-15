@@ -48,3 +48,4 @@ plugin/backend/ir/*_out.md
 sessions.db
 
 .edit_backups/
+plugin/backend/reports/*
