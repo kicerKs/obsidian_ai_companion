@@ -1,7 +1,7 @@
 {
-	"name": "obsidian-sample-plugin",
+	"name": "obsidian-ai-companion",
 	"version": "1.0.0",
-	"description": "This is a sample plugin for Obsidian (https://obsidian.md)",
+	"description": "LLM-powered Obsidian plugin for managing a D&D campaign",
 	"main": "main.js",
 	"type": "module",
 	"scripts": {

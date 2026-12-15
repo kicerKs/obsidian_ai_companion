@@ -242,7 +242,7 @@
             }
           },
           {
-            "id": "f1a1d60f9c11641a",
+            "id": "0bf48e0136f4834d",
             "type": "leaf",
             "state": {
               "type": "ai-chat-view",
@@ -277,6 +277,7 @@
   },
   "left-ribbon": {
     "hiddenItems": {
+      "companion-app:Open AI chat": false,
       "command-palette:Otwórz paletę poleceń": false,
       "switcher:Otwórz okno szybkiego wyboru": false,
       "graph:Otwórz podgląd grafu": false,
@@ -292,11 +293,10 @@
       "ttrpg-tools-time:Open TTRPG Tools - Time: Event editor": false,
       "ttrpg-tools-time:Open TTRPG Tools - Time: Controls": false,
       "ttrpg-tools-time:Open TTRPG Tools - Time: Timeline": false,
-      "ttrpg-tools-time:Open TTRPG Tools - Time: Timeline filters": false,
-      "sample-plugin:Open AI Chat": false
+      "ttrpg-tools-time:Open TTRPG Tools - Time: Timeline filters": false
     }
   },
-  "active": "f1a1d60f9c11641a",
+  "active": "0bf48e0136f4834d",
   "lastOpenFiles": [
     "z_Assets/Lokacje/aldaria.webp",
     "z_Assets/Lokacje/aeloria.jpeg",

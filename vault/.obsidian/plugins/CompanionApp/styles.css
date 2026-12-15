@@ -38,8 +38,10 @@
 /* SIDEBAR */
 
 .ai-chat-sidebar {
-  width: 145px;
-  min-width: 115px;
+  /* grows with the pane, but never squeezes the chat area too much */
+  width: clamp(150px, 32%, 240px);
+  flex-shrink: 0;
+  box-sizing: border-box;
   padding: 10px 8px;
   border-right: 1px solid var(--background-modifier-border);
   overflow-y: auto;
@@ -70,12 +72,15 @@
 }
 
 .ai-chat-session-title {
-  padding-right: 48px; /* room for the rename and delete buttons */
   font-size: var(--font-ui-small);
   font-weight: 500;
+  line-height: 1.3;
+  /* up to two lines, then an ellipsis */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .ai-chat-session-date {
@@ -467,8 +472,9 @@ a.ai-chat-proposal-path {
 /* DELETING A CHAT */
 
 .ai-chat-session-action {
+  /* sits on the date row, so the title can use the full width */
   position: absolute;
-  top: 6px;
+  bottom: 3px;
   opacity: 0;
   color: var(--text-muted);
 }

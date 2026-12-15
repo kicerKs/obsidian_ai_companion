@@ -1,11 +1,9 @@
 {
-	"id": "sample-plugin",
-	"name": "Sample Plugin",
+	"id": "companion-app",
+	"name": "AI Companion",
 	"version": "1.0.0",
 	"minAppVersion": "1.5.7",
-	"description": "Demonstrates some of the capabilities of the Obsidian API.",
-	"author": "Obsidian",
-	"authorUrl": "https://obsidian.md",
-	"fundingUrl": "https://obsidian.md/pricing",
+	"description": "LLM-powered assistant for managing a D&D campaign in your vault.",
+	"author": "kicerK",
 	"isDesktopOnly": false
 }
